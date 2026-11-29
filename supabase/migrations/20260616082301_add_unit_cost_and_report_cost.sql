@@ -1,0 +1,5 @@
+ALTER TABLE products
+  ADD COLUMN IF NOT EXISTS unit_cost NUMERIC(12,2) DEFAULT NULL;
+
+ALTER TABLE production_reports
+  ADD COLUMN IF NOT EXISTS total_material_cost NUMERIC(14,2) DEFAULT NULL;

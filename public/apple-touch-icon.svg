@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+  <rect width="180" height="180" rx="40" fill="#0284c7"/>
+  <rect x="66" y="50" width="48" height="84" rx="10" fill="white"/>
+  <rect x="74" y="36" width="32" height="20" rx="5" fill="white"/>
+  <rect x="77" y="29" width="26" height="14" rx="4" fill="#e0f2fe"/>
+  <clipPath id="b3"><rect x="66" y="50" width="48" height="84" rx="10"/></clipPath>
+  <rect x="66" y="93" width="48" height="41" fill="#bae6fd" clip-path="url(#b3)"/>
+  <ellipse cx="90" cy="94" rx="24" ry="4" fill="#7dd3fc" clip-path="url(#b3)"/>
+  <text x="90" y="82" text-anchor="middle" dominant-baseline="middle"
+        font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="20"
+        fill="#0284c7" letter-spacing="-1">IP</text>
+</svg>

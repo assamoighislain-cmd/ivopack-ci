@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Full-bleed background for maskable (safe zone = center 80%) -->
+  <rect width="512" height="512" fill="#0284c7"/>
+
+  <!-- Bottle body -->
+  <rect x="186" y="155" width="140" height="230" rx="28" fill="white"/>
+  <!-- Bottle neck -->
+  <rect x="214" y="115" width="84" height="52" rx="14" fill="white"/>
+  <!-- Bottle cap -->
+  <rect x="224" y="97" width="64" height="30" rx="10" fill="#e0f2fe"/>
+
+  <!-- Water fill -->
+  <clipPath id="b2">
+    <rect x="186" y="155" width="140" height="230" rx="28"/>
+  </clipPath>
+  <rect x="186" y="267" width="140" height="118" fill="#bae6fd" clip-path="url(#b2)"/>
+  <ellipse cx="256" cy="269" rx="70" ry="11" fill="#7dd3fc" clip-path="url(#b2)"/>
+
+  <!-- "IP" -->
+  <text x="256" y="238" text-anchor="middle" dominant-baseline="middle"
+        font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="56"
+        fill="#0284c7" letter-spacing="-2">IP</text>
+</svg>

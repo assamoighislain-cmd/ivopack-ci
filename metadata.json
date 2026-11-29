@@ -1,0 +1,6 @@
+{
+  "name": "IVOPACK CRM",
+  "description": "Application de gestion commerciale, stocks, production, logistique et trésorerie IVOPACK",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
