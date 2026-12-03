@@ -3,7 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
-import type { Order } from '../lib/types';
+import type { Order, OrderItem } from '../lib/types';
 import {
   Truck, MapPin, Phone, Package, CheckCircle, Clock, ClipboardCheck,
   AlertCircle, Navigation, X, ExternalLink, Crosshair, Locate, Radio, Edit3, Check, RotateCcw,
@@ -47,7 +47,7 @@ export default function LivreurOrders() {
       .select(`
         id, client_id, livreur_id, status, total, notes, created_at, updated_at,
         clients(name, address, commune, phone, whatsapp, latitude, longitude),
-        order_items(id, product_name, volume, quantity, unit_price, subtotal)
+        order_items(id, product_name, volume, quantity, unit_price, subtotal, products(category))
       `)
       .eq('livreur_id', myLivreurId)
       .order('created_at', { ascending: false });
@@ -279,11 +279,23 @@ export default function LivreurOrders() {
                           <Package className="w-4 h-4 text-slate-400 flex-shrink-0" />
                           <span className="text-sm font-semibold text-slate-800">{order.clients?.name ?? '—'}</span>
                         </div>
-                        {order.order_items && order.order_items.length > 0 && (
-                          <p className="text-xs text-slate-400 mt-1 ml-6">
-                            {order.order_items.map(i => `${i.product_name} x${i.quantity}`).join(' · ')}
-                          </p>
-                        )}
+                        {order.order_items && order.order_items.length > 0 && (() => {
+                          const cat = (i: OrderItem) => ((i as unknown as { products?: { category?: string } | null }).products?.category);
+                          const productItems = order.order_items.filter(i => cat(i) !== 'autre');
+                          const fermetureItems = order.order_items.filter(i => cat(i) === 'autre');
+                          return (
+                            <div className="text-xs text-slate-400 mt-1 ml-6 space-y-0.5">
+                              {productItems.length > 0 && (
+                                <p>{productItems.map(i => `${i.product_name} x${i.quantity}`).join(' · ')}</p>
+                              )}
+                              {fermetureItems.length > 0 && (
+                                <p className="text-amber-600">
+                                  Fermetures : {fermetureItems.map(i => `${i.product_name} x${i.quantity}`).join(' · ')}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="px-4 py-3">
                         {phone ? (
