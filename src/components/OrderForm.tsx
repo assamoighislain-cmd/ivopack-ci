@@ -16,6 +16,7 @@ interface ItemRow {
   unit_price: number;
   subtotal: number;
   bottles_per_pack: number | null;
+  fermeture_id: string;
 }
 
 export default function OrderForm({ onNavigate }: Props) {
@@ -24,7 +25,6 @@ export default function OrderForm({ onNavigate }: Props) {
   const [commercials, setCommercials] = useState<Commercial[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [fermetures, setFermetures] = useState<Product[]>([]);
-  const [fermetureId, setFermetureId] = useState('');
   const [clientId, setClientId] = useState('');
   const [couponId, setCouponId] = useState('');
   const [availableCoupons, setAvailableCoupons] = useState<(DiscountCoupon & { assignment_id: string })[]>([]);
@@ -146,7 +146,7 @@ export default function OrderForm({ onNavigate }: Props) {
   };
 
   const addItem = () => {
-    setItems(prev => [...prev, { product_id: '', product_name: '', volume: '', quantity: 1, unit_price: 0, subtotal: 0, bottles_per_pack: null }]);
+    setItems(prev => [...prev, { product_id: '', product_name: '', volume: '', quantity: 1, unit_price: 0, subtotal: 0, bottles_per_pack: null, fermeture_id: '' }]);
   };
 
   const updateItem = (index: number, field: keyof ItemRow, value: string | number) => {
@@ -167,6 +167,8 @@ export default function OrderForm({ onNavigate }: Props) {
       } else if (field === 'quantity') {
         item.quantity = Number(value) || 1;
         item.subtotal = item.quantity * item.unit_price;
+      } else if (field === 'fermeture_id') {
+        item.fermeture_id = String(value);
       } else if (field === 'unit_price') {
         item.unit_price = Number(value) || 0;
         item.subtotal = item.quantity * item.unit_price;
@@ -222,18 +224,20 @@ export default function OrderForm({ onNavigate }: Props) {
       subtotal: i.subtotal,
     }));
 
-    // Add fermeture line if selected — qty = total bottles
-    if (fermetureId && totalBottles > 0) {
-      const fermeture = fermetures.find(f => f.id === fermetureId);
-      if (fermeture) {
+    // Add fermeture lines for each item that has one — qty = bottles of that line
+    for (const i of items) {
+      if (!i.fermeture_id) continue;
+      const fermeture = fermetures.find(f => f.id === i.fermeture_id);
+      const lineBottles = i.quantity * (i.bottles_per_pack ?? 1);
+      if (fermeture && lineBottles > 0) {
         orderItems.push({
           order_id: orderData.id,
           product_id: fermeture.id,
           product_name: fermeture.name,
           volume: fermeture.volume,
-          quantity: totalBottles,
+          quantity: lineBottles,
           unit_price: fermeture.price ?? 0,
-          subtotal: totalBottles * (fermeture.price ?? 0),
+          subtotal: lineBottles * (fermeture.price ?? 0),
         });
       }
     }
@@ -470,38 +474,30 @@ export default function OrderForm({ onNavigate }: Props) {
                         </button>
                       </div>
                     </div>
+                    {item.product_id && fermetures.length > 0 && (
+                      <div className="mt-3 pt-3 border-t border-slate-200">
+                        <label className="block text-xs font-medium text-amber-700 mb-1">
+                          Fermeture — quantite auto : {(item.quantity * (item.bottles_per_pack ?? 1)).toLocaleString('fr-FR')} = 1 par bouteille
+                        </label>
+                        <select
+                          value={item.fermeture_id}
+                          onChange={(e) => updateItem(idx, 'fermeture_id', e.target.value)}
+                          className="w-full px-3 py-2 border border-amber-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white"
+                        >
+                          <option value="">Aucune fermeture</option>
+                          {fermetures.map(f => (
+                            <option key={f.id} value={f.id}>{f.name} ({f.volume})</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
             )}
           </div>
 
-          {/* Fermetures */}
-          {items.length > 0 && (
-            <div className="bg-amber-50 rounded-xl p-4 border border-amber-200">
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-medium text-amber-800">Fermetures</label>
-                <span className="text-xs font-semibold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
-                  {totalBottles.toLocaleString('fr-FR')} bouteilles
-                </span>
-              </div>
-              <select
-                value={fermetureId}
-                onChange={(e) => setFermetureId(e.target.value)}
-                className="w-full px-3 py-2.5 border border-amber-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white"
-              >
-                <option value="">Aucune fermeture</option>
-                {fermetures.map(f => (
-                  <option key={f.id} value={f.id}>{f.name} ({f.volume})</option>
-                ))}
-              </select>
-              {fermetureId && (
-                <p className="text-xs text-amber-600 mt-1.5">
-                  Quantite auto: {totalBottles.toLocaleString('fr-FR')} = 1 fermeture par bouteille
-                </p>
-              )}
-            </div>
-          )}
+
 
           {/* Bons de réduction assignés au client */}
           {items.length > 0 && selectedClient && availableCoupons.length > 0 && (
