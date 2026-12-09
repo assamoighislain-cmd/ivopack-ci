@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { AppShell } from './components/AppShell';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { IvopackLogo } from './components/IvopackLogo';
 import { LoginScreen } from './components/LoginScreen';
 import { ErpProvider, useErp } from './context/ErpContext';
+import { isSupabaseConfigured } from './supabase';
 import { ClientMapPage } from './pages/ClientMapPage';
 import { ClientsPage } from './pages/ClientsPage';
 import { CommercialsPage } from './pages/CommercialsPage';
@@ -99,7 +101,39 @@ function ErpWorkspace() {
   );
 }
 
+function MissingEnvScreen() {
+  return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+      <div className="max-w-lg w-full bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
+        <div className="flex items-center gap-3 mb-5">
+          <IvopackLogo size={40} />
+          <div>
+            <h1 className="font-display text-lg font-bold text-slate-900">IVOPACK CRM</h1>
+            <p className="text-xs text-slate-500">Configuration de l'environnement requise</p>
+          </div>
+        </div>
+        <p className="text-sm text-slate-700 leading-relaxed mb-4">
+          Les variables d'environnement Supabase ne sont pas définies sur cet hébergement. Ajoutez les deux variables
+          ci-dessous dans les paramètres de votre projet (ex. Vercel &rarr; Settings &rarr; Environment Variables), puis
+          relancez un déploiement :
+        </p>
+        <div className="bg-slate-900 text-slate-100 rounded-xl p-4 font-mono text-xs space-y-1.5 mb-4 overflow-x-auto">
+          <div>VITE_SUPABASE_URL</div>
+          <div>VITE_SUPABASE_ANON_KEY</div>
+        </div>
+        <p className="text-xs text-slate-500">
+          Ces valeurs se trouvent dans votre tableau de bord Supabase (Project Settings &rarr; API).
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
+  if (!isSupabaseConfigured) {
+    return <MissingEnvScreen />;
+  }
+
   return (
     <ErrorBoundary>
       <ErpProvider>
