@@ -1,0 +1,110 @@
+import { useEffect, useState } from 'react';
+import { AppShell } from './components/AppShell';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { LoginScreen } from './components/LoginScreen';
+import { ErpProvider, useErp } from './context/ErpContext';
+import { ClientMapPage } from './pages/ClientMapPage';
+import { ClientsPage } from './pages/ClientsPage';
+import { CommercialsPage } from './pages/CommercialsPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { DeliveriesPage, LivreursPage } from './pages/DeliveriesAndLivreursPage';
+import { DiscountCouponsPage, FuelTrackingPage, VehiclesPage } from './pages/FleetAndCouponsPage';
+import { CashPage, FnePage, SpendingIntentionsPage } from './pages/FneAndFinancePage';
+import { MaintenancePage } from './pages/MaintenancePage';
+import { OrdersPage } from './pages/OrdersPage';
+import { ProductionPage } from './pages/ProductionPage';
+import { ProductsPage, StockPage } from './pages/ProductsAndStockPage';
+import { ActivityReportPage, SalesReportPage, UsersAndSettingsPage } from './pages/ReportsAndUsersPage';
+import { NAV_ITEMS, PageId } from './types';
+
+function ErpWorkspace() {
+  const { authReady, user, role } = useErp();
+  const [currentPage, setCurrentPage] = useState<PageId>('dashboard');
+
+  useEffect(() => {
+    const allowed = NAV_ITEMS.filter((i) => i.roles.includes(role));
+    if (allowed.length > 0 && !allowed.some((i) => i.id === currentPage)) {
+      setCurrentPage(allowed[0].id);
+    }
+  }, [role, currentPage]);
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-8 h-8 border-2 border-sky-600 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="mt-3 text-sm text-slate-600">Chargement de IVOPACK CRM...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginScreen />;
+  }
+
+  const renderPage = () => {
+    switch (currentPage) {
+      case 'dashboard':
+        return <DashboardPage onNavigate={setCurrentPage} />;
+      case 'clients':
+        return <ClientsPage />;
+      case 'client-map':
+        return <ClientMapPage />;
+      case 'commercials':
+        return <CommercialsPage />;
+      case 'products':
+        return <ProductsPage />;
+      case 'orders':
+        return <OrdersPage />;
+      case 'deliveries':
+        return <DeliveriesPage />;
+      case 'livreurs':
+        return <LivreursPage />;
+      case 'livreur-orders':
+        return <DeliveriesPage driverMode />;
+      case 'stock':
+        return <StockPage />;
+      case 'production':
+        return <ProductionPage />;
+      case 'maintenance':
+        return <MaintenancePage />;
+      case 'fne':
+        return <FnePage />;
+      case 'cash':
+        return <CashPage />;
+      case 'spending-intentions':
+        return <SpendingIntentionsPage />;
+      case 'sales-report':
+        return <SalesReportPage />;
+      case 'activity-report':
+        return <ActivityReportPage />;
+      case 'vehicles':
+        return <VehiclesPage />;
+      case 'fuel-tracking':
+        return <FuelTrackingPage />;
+      case 'discount-coupons':
+        return <DiscountCouponsPage />;
+      case 'users':
+        return <UsersAndSettingsPage />;
+      default:
+        return <DashboardPage onNavigate={setCurrentPage} />;
+    }
+  };
+
+  return (
+    <AppShell currentPage={currentPage} onNavigate={setCurrentPage}>
+      {renderPage()}
+    </AppShell>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <ErpProvider>
+        <ErpWorkspace />
+      </ErpProvider>
+    </ErrorBoundary>
+  );
+}

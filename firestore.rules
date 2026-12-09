@@ -1,0 +1,741 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // GLOBAL PRIMITIVES & IDENTITY HELPERS
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'assamoighislain@gmail.com';
+    }
+
+    function userProfileExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userRole() {
+      return userProfileExists()
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+        : 'none';
+    }
+
+    function isActiveUser() {
+      return userProfileExists()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isVerified() && isActiveUser() && userRole() == 'admin');
+    }
+
+    function hasRole(allowedRoles) {
+      return isAdmin() || (isVerified() && isActiveUser() && userRole() in allowedRoles);
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isReqString(data, field, minLen, maxLen) {
+      return (field in data) && data[field] is string && data[field].size() >= minLen && data[field].size() <= maxLen;
+    }
+
+    function isOptNumber(data, field) {
+      return !(field in data) || data[field] is number;
+    }
+
+    function isReqNumber(data, field) {
+      return (field in data) && data[field] is number;
+    }
+
+    function isOptBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isCreateMetaValid(data) {
+      return isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isUpdateMetaValid() {
+      return incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+    }
+
+    // =========================================================================
+    // ENTITY VALIDATION BLUEPRINTS
+    // =========================================================================
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'fullName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'fullName', 'role', 'department', 'active', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isReqString(data, 'email', 3, 160)
+        && isReqString(data, 'fullName', 1, 120)
+        && data.role in ['admin', 'commercial', 'stock', 'viewer', 'technicien', 'agent_production', 'maintenancier', 'livreur', 'assistante_direction']
+        && isOptString(data, 'department', 80)
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanySettings(data) {
+      return data.keys().hasAll(['companyName', 'monthlyRevenueTarget', 'fneEnvironment', 'demoSeeded', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'companyName', 'address', 'phone', 'email', 'monthlyRevenueTarget',
+          'fneEnvironment', 'fnePointOfSale', 'fneEstablishment', 'fneCommercialMessage', 'fneFooter',
+          'demoSeeded', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isReqString(data, 'companyName', 1, 120)
+        && isOptString(data, 'address', 240)
+        && isOptString(data, 'phone', 40)
+        && isOptString(data, 'email', 160)
+        && isReqNumber(data, 'monthlyRevenueTarget') && data.monthlyRevenueTarget >= 0
+        && data.fneEnvironment in ['sandbox', 'production']
+        && isOptString(data, 'fnePointOfSale', 100)
+        && isOptString(data, 'fneEstablishment', 120)
+        && isOptString(data, 'fneCommercialMessage', 240)
+        && isOptString(data, 'fneFooter', 240)
+        && data.demoSeeded is bool
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClient(data) {
+      return data.keys().hasAll(['name', 'status', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'name', 'company', 'email', 'phone', 'whatsapp', 'address', 'commune', 'country',
+          'latitude', 'longitude', 'productsSold', 'notes', 'status', 'commercialId', 'commercialName',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isReqString(data, 'name', 1, 140)
+        && isOptString(data, 'company', 140)
+        && isOptString(data, 'email', 160)
+        && isOptString(data, 'phone', 40)
+        && isOptString(data, 'whatsapp', 40)
+        && isOptString(data, 'address', 240)
+        && isOptString(data, 'commune', 80)
+        && isOptString(data, 'country', 80)
+        && isOptNumber(data, 'latitude')
+        && isOptNumber(data, 'longitude')
+        && isOptString(data, 'productsSold', 240)
+        && isOptString(data, 'notes', 600)
+        && data.status in ['active', 'prospect', 'inactive']
+        && isOptString(data, 'commercialId', 128)
+        && isOptString(data, 'commercialName', 120)
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommercial(data) {
+      return data.keys().hasAll(['name', 'zone', 'active', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'email', 'phone', 'zone', 'active', 'ownerId', 'createdAt', 'updatedAt'])
+        && isReqString(data, 'name', 1, 120)
+        && isOptString(data, 'email', 160)
+        && isOptString(data, 'phone', 40)
+        && isReqString(data, 'zone', 1, 140)
+        && data.active is bool
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLivreur(data) {
+      return data.keys().hasAll(['name', 'zone', 'active', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'phone', 'whatsapp', 'vehicle', 'zone', 'latitude', 'longitude', 'active', 'ownerId', 'createdAt', 'updatedAt'])
+        && isReqString(data, 'name', 1, 120)
+        && isOptString(data, 'phone', 40)
+        && isOptString(data, 'whatsapp', 40)
+        && isOptString(data, 'vehicle', 120)
+        && isReqString(data, 'zone', 1, 120)
+        && isOptNumber(data, 'latitude')
+        && isOptNumber(data, 'longitude')
+        && data.active is bool
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['name', 'category', 'price', 'unitCost', 'stockQuantity', 'stockThreshold', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'name', 'volume', 'category', 'price', 'unitCost', 'stockQuantity', 'stockThreshold',
+          'packagingLabel', 'unitsPerPackaging', 'bomSummary', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isReqString(data, 'name', 1, 140)
+        && isOptString(data, 'volume', 40)
+        && data.category in ['produit_fini', 'matiere_premiere', 'emballage', 'piece_rechange']
+        && isReqNumber(data, 'price') && data.price >= 0
+        && isReqNumber(data, 'unitCost') && data.unitCost >= 0
+        && isReqNumber(data, 'stockQuantity') && data.stockQuantity >= 0
+        && isReqNumber(data, 'stockThreshold') && data.stockThreshold >= 0
+        && isOptString(data, 'packagingLabel', 40)
+        && isOptNumber(data, 'unitsPerPackaging')
+        && isOptString(data, 'bomSummary', 240)
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStockMovement(data) {
+      return data.keys().hasAll(['productId', 'productName', 'type', 'quantity', 'reason', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['productId', 'productName', 'type', 'quantity', 'reason', 'reference', 'ownerId', 'createdAt', 'updatedAt'])
+        && isValidId(data.productId)
+        && isReqString(data, 'productName', 1, 140)
+        && data.type in ['entry', 'exit']
+        && isReqNumber(data, 'quantity') && data.quantity > 0
+        && isReqString(data, 'reason', 1, 240)
+        && isOptString(data, 'reference', 80)
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLineItemsList(items) {
+      return items is list
+        && items.size() <= 30
+        && (items.size() == 0 || (items[0] is map && items[0].keys().hasAll(['productName', 'quantity', 'unitPrice'])));
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['reference', 'clientId', 'clientName', 'status', 'items', 'total', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'reference', 'clientId', 'clientName', 'commercialId', 'commercialName', 'livreurId', 'livreurName',
+          'status', 'items', 'subtotal', 'discountCode', 'discountPercent', 'discountAmount', 'total',
+          'deliveryDate', 'notes', 'fneCertified', 'deliverySlipRef', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isReqString(data, 'reference', 1, 60)
+        && isValidId(data.clientId)
+        && isReqString(data, 'clientName', 1, 140)
+        && isOptString(data, 'commercialId', 128)
+        && isOptString(data, 'commercialName', 120)
+        && isOptString(data, 'livreurId', 128)
+        && isOptString(data, 'livreurName', 120)
+        && data.status in ['pending', 'confirmed', 'preparing', 'delivering', 'delivered', 'cancelled']
+        && isValidLineItemsList(data.items)
+        && isOptNumber(data, 'subtotal')
+        && isOptString(data, 'discountCode', 40)
+        && isOptNumber(data, 'discountPercent')
+        && isOptNumber(data, 'discountAmount')
+        && isReqNumber(data, 'total') && data.total >= 0
+        && isOptString(data, 'deliveryDate', 20)
+        && isOptString(data, 'notes', 600)
+        && isOptBool(data, 'fneCertified')
+        && isOptString(data, 'deliverySlipRef', 60)
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProductionOrder(data) {
+      return data.keys().hasAll(['reference', 'title', 'productName', 'quantityPlanned', 'quantityProduced', 'status', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'reference', 'title', 'productId', 'productName', 'volume', 'quantityPlanned', 'quantityProduced', 'quantityRejected',
+          'status', 'plannedStart', 'plannedEnd', 'materialCost', 'laborCost', 'electricityCost', 'waterCost',
+          'stockValidated', 'notes', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isReqString(data, 'reference', 1, 60)
+        && isReqString(data, 'title', 1, 160)
+        && isOptString(data, 'productId', 128)
+        && isReqString(data, 'productName', 1, 140)
+        && isOptString(data, 'volume', 40)
+        && isReqNumber(data, 'quantityPlanned') && data.quantityPlanned > 0
+        && isReqNumber(data, 'quantityProduced') && data.quantityProduced >= 0
+        && isOptNumber(data, 'quantityRejected')
+        && data.status in ['planned', 'in_progress', 'completed', 'cancelled']
+        && isOptString(data, 'plannedStart', 20)
+        && isOptString(data, 'plannedEnd', 20)
+        && isOptNumber(data, 'materialCost')
+        && isOptNumber(data, 'laborCost')
+        && isOptNumber(data, 'electricityCost')
+        && isOptNumber(data, 'waterCost')
+        && isOptBool(data, 'stockValidated')
+        && isOptString(data, 'notes', 600)
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProductionStop(data) {
+      return data.keys().hasAll(['stopType', 'category', 'durationMinutes', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orderRef', 'stopType', 'category', 'durationMinutes', 'notes', 'ownerId', 'createdAt', 'updatedAt'])
+        && isOptString(data, 'orderRef', 60)
+        && isReqString(data, 'stopType', 1, 100)
+        && data.category in ['panne', 'changement', 'organisationnel']
+        && isReqNumber(data, 'durationMinutes') && data.durationMinutes > 0
+        && isOptString(data, 'notes', 400)
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEquipment(data) {
+      return data.keys().hasAll(['name', 'code', 'status', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'code', 'category', 'location', 'status', 'lastMaintenance', 'nextMaintenance', 'notes', 'ownerId', 'createdAt', 'updatedAt'])
+        && isReqString(data, 'name', 1, 140)
+        && isReqString(data, 'code', 1, 60)
+        && isOptString(data, 'category', 80)
+        && isOptString(data, 'location', 120)
+        && data.status in ['operational', 'maintenance', 'down']
+        && isOptString(data, 'lastMaintenance', 20)
+        && isOptString(data, 'nextMaintenance', 20)
+        && isOptString(data, 'notes', 400)
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMaintenanceOrder(data) {
+      return data.keys().hasAll(['reference', 'equipmentName', 'title', 'type', 'priority', 'status', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'reference', 'equipmentId', 'equipmentName', 'title', 'type', 'priority', 'status',
+          'scheduledDate', 'partsUsed', 'cost', 'description', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isReqString(data, 'reference', 1, 60)
+        && isOptString(data, 'equipmentId', 128)
+        && isReqString(data, 'equipmentName', 1, 140)
+        && isReqString(data, 'title', 1, 160)
+        && data.type in ['preventive', 'corrective']
+        && data.priority in ['low', 'medium', 'high']
+        && data.status in ['open', 'in_progress', 'completed', 'cancelled']
+        && isOptString(data, 'scheduledDate', 20)
+        && isOptString(data, 'partsUsed', 240)
+        && isOptNumber(data, 'cost')
+        && isOptString(data, 'description', 600)
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFneInvoice(data) {
+      return data.keys().hasAll(['fneReference', 'clientName', 'items', 'totalHt', 'tvaRate', 'tvaAmount', 'totalTtc', 'status', 'environment', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'fneReference', 'orderId', 'orderReference', 'clientId', 'clientName', 'clientNcc',
+          'paymentMethod', 'items', 'totalHt', 'tvaRate', 'tvaAmount', 'totalTtc',
+          'status', 'environment', 'pointOfSale', 'verificationCode', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isReqString(data, 'fneReference', 1, 80)
+        && isOptString(data, 'orderId', 128)
+        && isOptString(data, 'orderReference', 60)
+        && isOptString(data, 'clientId', 128)
+        && isReqString(data, 'clientName', 1, 140)
+        && isOptString(data, 'clientNcc', 60)
+        && isOptString(data, 'paymentMethod', 40)
+        && isValidLineItemsList(data.items)
+        && isReqNumber(data, 'totalHt') && data.totalHt >= 0
+        && isReqNumber(data, 'tvaRate') && data.tvaRate >= 0 && data.tvaRate <= 100
+        && isReqNumber(data, 'tvaAmount') && data.tvaAmount >= 0
+        && isReqNumber(data, 'totalTtc') && data.totalTtc >= 0
+        && data.status in ['draft', 'certified', 'cancelled']
+        && data.environment in ['sandbox', 'production']
+        && isOptString(data, 'pointOfSale', 100)
+        && isOptString(data, 'verificationCode', 80)
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCashRegister(data) {
+      return data.keys().hasAll(['name', 'openingBalance', 'status', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'openingBalance', 'status', 'ownerId', 'createdAt', 'updatedAt'])
+        && isReqString(data, 'name', 1, 120)
+        && isReqNumber(data, 'openingBalance')
+        && data.status in ['open', 'closed']
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCashTransaction(data) {
+      return data.keys().hasAll(['registerId', 'type', 'category', 'amount', 'paymentMethod', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'registerId', 'registerName', 'type', 'category', 'accountCode', 'amount', 'paymentMethod',
+          'description', 'reference', 'linkedOrderRef', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.registerId)
+        && isOptString(data, 'registerName', 120)
+        && data.type in ['income', 'expense']
+        && isReqString(data, 'category', 1, 100)
+        && isOptString(data, 'accountCode', 20)
+        && isReqNumber(data, 'amount') && data.amount > 0
+        && data.paymentMethod in ['cash', 'bank_transfer', 'mobile_money', 'check']
+        && isOptString(data, 'description', 300)
+        && isOptString(data, 'reference', 80)
+        && isOptString(data, 'linkedOrderRef', 60)
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSpendingIntention(data) {
+      return data.keys().hasAll(['service', 'title', 'amount', 'paymentMethod', 'status', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'service', 'title', 'category', 'amount', 'paymentMethod', 'description',
+          'status', 'requesterName', 'rejectionReason', 'validatedBy', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isReqString(data, 'service', 1, 60)
+        && isReqString(data, 'title', 1, 160)
+        && isOptString(data, 'category', 100)
+        && isReqNumber(data, 'amount') && data.amount > 0
+        && data.paymentMethod in ['cash', 'bank_transfer', 'mobile_money', 'check']
+        && isOptString(data, 'description', 500)
+        && data.status in ['pending', 'approved', 'rejected']
+        && isOptString(data, 'requesterName', 120)
+        && isOptString(data, 'rejectionReason', 300)
+        && isOptString(data, 'validatedBy', 120)
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVehicle(data) {
+      return data.keys().hasAll(['registration', 'brand', 'model', 'fuelType', 'currentMileage', 'status', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'registration', 'brand', 'model', 'year', 'fuelType', 'currentMileage', 'status',
+          'driverName', 'insuranceExpiry', 'technicalVisitExpiry', 'notes', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isReqString(data, 'registration', 1, 40)
+        && isReqString(data, 'brand', 1, 60)
+        && isReqString(data, 'model', 1, 80)
+        && isOptNumber(data, 'year')
+        && data.fuelType in ['diesel', 'essence', 'hybride']
+        && isReqNumber(data, 'currentMileage') && data.currentMileage >= 0
+        && data.status in ['active', 'maintenance', 'inactive']
+        && isOptString(data, 'driverName', 120)
+        && isOptString(data, 'insuranceExpiry', 20)
+        && isOptString(data, 'technicalVisitExpiry', 20)
+        && isOptString(data, 'notes', 400)
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFuelLog(data) {
+      return data.keys().hasAll(['vehicleId', 'vehicleReg', 'logType', 'date', 'amount', 'mileage', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'vehicleId', 'vehicleReg', 'logType', 'date', 'liters', 'amount', 'mileage',
+          'stationOrVendor', 'description', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.vehicleId)
+        && isReqString(data, 'vehicleReg', 1, 40)
+        && data.logType in ['fuel', 'maintenance']
+        && isReqString(data, 'date', 1, 20)
+        && isOptNumber(data, 'liters')
+        && isReqNumber(data, 'amount') && data.amount >= 0
+        && isReqNumber(data, 'mileage') && data.mileage >= 0
+        && isOptString(data, 'stationOrVendor', 120)
+        && isOptString(data, 'description', 300)
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDiscountCoupon(data) {
+      return data.keys().hasAll(['code', 'label', 'percentage', 'maxUses', 'usedCount', 'active', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'code', 'label', 'percentage', 'validFrom', 'validUntil', 'maxUses', 'usedCount',
+          'assignedClientName', 'active', 'notes', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isReqString(data, 'code', 1, 40)
+        && isReqString(data, 'label', 1, 120)
+        && isReqNumber(data, 'percentage') && data.percentage > 0 && data.percentage <= 100
+        && isOptString(data, 'validFrom', 20)
+        && isOptString(data, 'validUntil', 20)
+        && isReqNumber(data, 'maxUses') && data.maxUses >= 1
+        && isReqNumber(data, 'usedCount') && data.usedCount >= 0
+        && isOptString(data, 'assignedClientName', 140)
+        && data.active is bool
+        && isOptString(data, 'notes', 300)
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // COLLECTION RULES
+    // =========================================================================
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(userId) && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && incoming().uid == request.auth.uid
+            && incoming().email == request.auth.token.email
+            && incoming().role == 'viewer'
+            && incoming().active == true
+          )
+        );
+      allow update: if isVerified() && isValidId(userId) && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().active == existing().active
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'department', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && hasRole(['admin', 'commercial', 'stock', 'viewer', 'technicien', 'agent_production', 'maintenancier', 'livreur', 'assistante_direction']);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(settingId) && isValidCompanySettings(incoming()) && isCreateMetaValid(incoming());
+      allow update: if isAdmin() && isValidId(settingId) && isValidCompanySettings(incoming()) && isUpdateMetaValid();
+      allow delete: if false;
+    }
+
+    match /clients/{clientId} {
+      allow get: if isValidId(clientId) && hasRole(['admin', 'commercial', 'stock', 'livreur', 'assistante_direction']);
+      allow list: if isAdmin() || (hasRole(['commercial', 'stock', 'livreur', 'assistante_direction']) && resource.data.status in ['active', 'prospect', 'inactive']);
+      allow create: if isVerified() && isValidId(clientId) && isValidClient(incoming()) && isCreateMetaValid(incoming()) && hasRole(['admin', 'commercial']);
+      allow update: if isVerified() && isValidId(clientId) && isValidClient(incoming()) && isUpdateMetaValid() && (
+        isAdmin()
+        || (hasRole(['commercial']) && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'company', 'email', 'phone', 'whatsapp', 'address', 'commune', 'country',
+          'latitude', 'longitude', 'productsSold', 'notes', 'status', 'commercialId', 'commercialName', 'updatedAt'
+        ]))
+      );
+      allow delete: if isAdmin() && isValidId(clientId);
+    }
+
+    match /commercials/{commercialId} {
+      allow get: if isValidId(commercialId) && hasRole(['admin', 'commercial', 'assistante_direction']);
+      allow list: if isAdmin() || (hasRole(['commercial', 'assistante_direction']) && resource.data.active in [true, false]);
+      allow create: if isAdmin() && isValidId(commercialId) && isValidCommercial(incoming()) && isCreateMetaValid(incoming());
+      allow update: if isAdmin() && isValidId(commercialId) && isValidCommercial(incoming()) && isUpdateMetaValid();
+      allow delete: if isAdmin() && isValidId(commercialId);
+    }
+
+    match /livreurs/{livreurId} {
+      allow get: if isValidId(livreurId) && hasRole(['admin', 'commercial', 'stock', 'livreur', 'assistante_direction']);
+      allow list: if isAdmin() || (hasRole(['commercial', 'stock', 'livreur', 'assistante_direction']) && resource.data.active in [true, false]);
+      allow create: if isVerified() && isValidId(livreurId) && isValidLivreur(incoming()) && isCreateMetaValid(incoming()) && hasRole(['admin', 'commercial']);
+      allow update: if isVerified() && isValidId(livreurId) && isValidLivreur(incoming()) && isUpdateMetaValid() && (
+        isAdmin()
+        || (hasRole(['commercial']) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'whatsapp', 'vehicle', 'zone', 'active', 'updatedAt']))
+        || (hasRole(['livreur']) && incoming().diff(existing()).affectedKeys().hasOnly(['latitude', 'longitude', 'updatedAt']))
+      );
+      allow delete: if isAdmin() && isValidId(livreurId);
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId) && hasRole(['admin', 'commercial', 'stock', 'viewer', 'technicien', 'agent_production', 'maintenancier', 'assistante_direction']);
+      allow list: if isAdmin() || (hasRole(['commercial', 'stock', 'viewer', 'technicien', 'agent_production', 'maintenancier', 'assistante_direction']) && resource.data.stockQuantity >= 0);
+      allow create: if isVerified() && isValidId(productId) && isValidProduct(incoming()) && isCreateMetaValid(incoming()) && hasRole(['admin', 'stock']);
+      allow update: if isVerified() && isValidId(productId) && isValidProduct(incoming()) && isUpdateMetaValid() && (
+        isAdmin()
+        || (hasRole(['stock']) && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'volume', 'category', 'price', 'unitCost', 'stockQuantity', 'stockThreshold',
+          'packagingLabel', 'unitsPerPackaging', 'bomSummary', 'updatedAt'
+        ]))
+        || (hasRole(['commercial', 'agent_production']) && incoming().diff(existing()).affectedKeys().hasOnly(['stockQuantity', 'updatedAt']))
+      );
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    match /stock_movements/{movementId} {
+      allow get: if isValidId(movementId) && hasRole(['admin', 'stock', 'agent_production', 'commercial']);
+      allow list: if isAdmin() || (hasRole(['stock', 'agent_production', 'commercial']) && resource.data.type in ['entry', 'exit']);
+      allow create: if isVerified() && isValidId(movementId) && isValidStockMovement(incoming()) && isCreateMetaValid(incoming())
+        && hasRole(['admin', 'stock', 'agent_production', 'commercial'])
+        && existsAfter(/databases/$(database)/documents/products/$(incoming().productId));
+      allow update: if isAdmin() && isValidId(movementId) && isValidStockMovement(incoming()) && isUpdateMetaValid();
+      allow delete: if isAdmin() && isValidId(movementId);
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && hasRole(['admin', 'commercial', 'stock', 'livreur', 'assistante_direction', 'viewer']);
+      allow list: if isAdmin() || (hasRole(['commercial', 'stock', 'livreur', 'assistante_direction', 'viewer']) && resource.data.status in ['pending', 'confirmed', 'preparing', 'delivering', 'delivered', 'cancelled']);
+      allow create: if isVerified() && isValidId(orderId) && isValidOrder(incoming()) && isCreateMetaValid(incoming())
+        && hasRole(['admin', 'commercial', 'assistante_direction'])
+        && existsAfter(/databases/$(database)/documents/clients/$(incoming().clientId));
+      allow update: if isVerified() && isValidId(orderId) && isValidOrder(incoming()) && isUpdateMetaValid() && (
+        isAdmin()
+        || (
+          existing().status != 'delivered' && existing().status != 'cancelled' && (
+            (hasRole(['commercial', 'assistante_direction']) && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'livreurId', 'livreurName', 'deliveryDate', 'notes', 'fneCertified', 'deliverySlipRef', 'updatedAt'
+            ]))
+            || (hasRole(['stock', 'livreur']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'deliverySlipRef', 'notes', 'updatedAt']))
+          )
+        )
+      );
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /production_orders/{orderId} {
+      allow get: if isValidId(orderId) && hasRole(['admin', 'stock', 'technicien', 'agent_production', 'viewer']);
+      allow list: if isAdmin() || (hasRole(['stock', 'technicien', 'agent_production', 'viewer']) && resource.data.status in ['planned', 'in_progress', 'completed', 'cancelled']);
+      allow create: if isVerified() && isValidId(orderId) && isValidProductionOrder(incoming()) && isCreateMetaValid(incoming()) && hasRole(['admin', 'stock', 'technicien', 'agent_production']);
+      allow update: if isVerified() && isValidId(orderId) && isValidProductionOrder(incoming()) && isUpdateMetaValid() && (
+        isAdmin()
+        || (
+          existing().status != 'completed' && existing().status != 'cancelled'
+          && hasRole(['stock', 'technicien', 'agent_production'])
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'quantityProduced', 'quantityRejected', 'status', 'materialCost', 'laborCost',
+            'electricityCost', 'waterCost', 'stockValidated', 'notes', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /production_stops/{stopId} {
+      allow get: if isValidId(stopId) && hasRole(['admin', 'stock', 'technicien', 'agent_production']);
+      allow list: if isAdmin() || (hasRole(['stock', 'technicien', 'agent_production']) && resource.data.durationMinutes > 0);
+      allow create: if isVerified() && isValidId(stopId) && isValidProductionStop(incoming()) && isCreateMetaValid(incoming()) && hasRole(['admin', 'technicien', 'agent_production']);
+      allow update: if isAdmin() && isValidId(stopId) && isValidProductionStop(incoming()) && isUpdateMetaValid();
+      allow delete: if isAdmin() && isValidId(stopId);
+    }
+
+    match /equipment/{equipmentId} {
+      allow get: if isValidId(equipmentId) && hasRole(['admin', 'maintenancier', 'technicien', 'agent_production', 'viewer']);
+      allow list: if isAdmin() || (hasRole(['maintenancier', 'technicien', 'agent_production', 'viewer']) && resource.data.status in ['operational', 'maintenance', 'down']);
+      allow create: if isVerified() && isValidId(equipmentId) && isValidEquipment(incoming()) && isCreateMetaValid(incoming()) && hasRole(['admin', 'maintenancier']);
+      allow update: if isVerified() && isValidId(equipmentId) && isValidEquipment(incoming()) && isUpdateMetaValid() && (
+        isAdmin()
+        || (hasRole(['maintenancier']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'lastMaintenance', 'nextMaintenance', 'notes', 'updatedAt']))
+      );
+      allow delete: if isAdmin() && isValidId(equipmentId);
+    }
+
+    match /maintenance_orders/{orderId} {
+      allow get: if isValidId(orderId) && hasRole(['admin', 'maintenancier', 'technicien']);
+      allow list: if isAdmin() || (hasRole(['maintenancier', 'technicien']) && resource.data.status in ['open', 'in_progress', 'completed', 'cancelled']);
+      allow create: if isVerified() && isValidId(orderId) && isValidMaintenanceOrder(incoming()) && isCreateMetaValid(incoming()) && hasRole(['admin', 'maintenancier']);
+      allow update: if isVerified() && isValidId(orderId) && isValidMaintenanceOrder(incoming()) && isUpdateMetaValid() && (
+        isAdmin()
+        || (
+          existing().status != 'completed' && existing().status != 'cancelled'
+          && hasRole(['maintenancier'])
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'partsUsed', 'cost', 'description', 'scheduledDate', 'updatedAt'])
+        )
+      );
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /fne_invoices/{invoiceId} {
+      allow get: if isValidId(invoiceId) && hasRole(['admin', 'commercial']);
+      allow list: if isAdmin() || (hasRole(['commercial']) && resource.data.status in ['draft', 'certified', 'cancelled']);
+      allow create: if isVerified() && isValidId(invoiceId) && isValidFneInvoice(incoming()) && isCreateMetaValid(incoming()) && hasRole(['admin', 'commercial']);
+      allow update: if isVerified() && isValidId(invoiceId) && isValidFneInvoice(incoming()) && isUpdateMetaValid() && (
+        isAdmin()
+        || (existing().status == 'draft' && hasRole(['commercial']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'verificationCode', 'updatedAt']))
+      );
+      allow delete: if isAdmin() && isValidId(invoiceId);
+    }
+
+    match /cash_registers/{registerId} {
+      allow get: if isValidId(registerId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(registerId) && isValidCashRegister(incoming()) && isCreateMetaValid(incoming());
+      allow update: if isAdmin() && isValidId(registerId) && isValidCashRegister(incoming()) && isUpdateMetaValid();
+      allow delete: if isAdmin() && isValidId(registerId);
+    }
+
+    match /cash_transactions/{txId} {
+      allow get: if isValidId(txId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(txId) && isValidCashTransaction(incoming()) && isCreateMetaValid(incoming())
+        && existsAfter(/databases/$(database)/documents/cash_registers/$(incoming().registerId));
+      allow update: if isAdmin() && isValidId(txId) && isValidCashTransaction(incoming()) && isUpdateMetaValid();
+      allow delete: if isAdmin() && isValidId(txId);
+    }
+
+    match /spending_intentions/{intentionId} {
+      allow get: if isValidId(intentionId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
+      allow list: if isAdmin() || (isVerified() && resource.data.ownerId == request.auth.uid);
+      allow create: if isVerified() && isValidId(intentionId) && isValidSpendingIntention(incoming()) && isCreateMetaValid(incoming())
+        && incoming().status == 'pending'
+        && hasRole(['admin', 'commercial', 'stock', 'viewer', 'technicien', 'agent_production', 'maintenancier', 'livreur', 'assistante_direction']);
+      allow update: if isVerified() && isValidId(intentionId) && isValidSpendingIntention(incoming()) && isUpdateMetaValid() && (
+        isAdmin()
+        || (
+          existing().ownerId == request.auth.uid
+          && existing().status == 'pending'
+          && incoming().status == 'pending'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'amount', 'paymentMethod', 'description', 'updatedAt'])
+        )
+      );
+      allow delete: if isAdmin() && isValidId(intentionId);
+    }
+
+    match /vehicles/{vehicleId} {
+      allow get: if isValidId(vehicleId) && hasRole(['admin', 'livreur']);
+      allow list: if isAdmin() || (hasRole(['livreur']) && resource.data.status in ['active', 'maintenance', 'inactive']);
+      allow create: if isAdmin() && isValidId(vehicleId) && isValidVehicle(incoming()) && isCreateMetaValid(incoming());
+      allow update: if isAdmin() && isValidId(vehicleId) && isValidVehicle(incoming()) && isUpdateMetaValid();
+      allow delete: if isAdmin() && isValidId(vehicleId);
+    }
+
+    match /fuel_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidFuelLog(incoming()) && isCreateMetaValid(incoming())
+        && existsAfter(/databases/$(database)/documents/vehicles/$(incoming().vehicleId));
+      allow update: if isAdmin() && isValidId(logId) && isValidFuelLog(incoming()) && isUpdateMetaValid();
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+
+    match /discount_coupons/{couponId} {
+      allow get: if isValidId(couponId) && hasRole(['admin', 'commercial']);
+      allow list: if isAdmin() || (hasRole(['commercial']) && resource.data.active in [true, false]);
+      allow create: if isAdmin() && isValidId(couponId) && isValidDiscountCoupon(incoming()) && isCreateMetaValid(incoming());
+      allow update: if isVerified() && isValidId(couponId) && isValidDiscountCoupon(incoming()) && isUpdateMetaValid() && (
+        isAdmin()
+        || (
+          hasRole(['commercial'])
+          && incoming().usedCount == existing().usedCount + 1
+          && incoming().usedCount <= existing().maxUses
+          && incoming().diff(existing()).affectedKeys().hasOnly(['usedCount', 'updatedAt'])
+        )
+      );
+      allow delete: if isAdmin() && isValidId(couponId);
+    }
+  }
+}

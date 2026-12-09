@@ -1,0 +1,425 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil utilisateur IVOPACK CRM et rôle RBAC.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "commercial", "stock", "viewer", "technicien", "agent_production", "maintenancier", "livreur", "assistante_direction"]
+        },
+        "department": { "type": "string", "maxLength": 80 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "fullName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "CompanySettings": {
+      "title": "CompanySettings",
+      "description": "Paramètres généraux de l'entreprise IVOPACK CI, objectifs et configuration FNE.",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 240 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 160 },
+        "monthlyRevenueTarget": { "type": "number" },
+        "fneEnvironment": { "type": "string", "enum": ["sandbox", "production"] },
+        "fnePointOfSale": { "type": "string", "maxLength": 100 },
+        "fneEstablishment": { "type": "string", "maxLength": 120 },
+        "fneCommercialMessage": { "type": "string", "maxLength": 240 },
+        "fneFooter": { "type": "string", "maxLength": 240 },
+        "demoSeeded": { "type": "boolean" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyName", "monthlyRevenueTarget", "fneEnvironment", "demoSeeded", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "Fiche client ou prospect IVOPACK avec coordonnées GPS et affectation commerciale.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "company": { "type": "string", "maxLength": 140 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "whatsapp": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 240 },
+        "commune": { "type": "string", "maxLength": 80 },
+        "country": { "type": "string", "maxLength": 80 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "productsSold": { "type": "string", "maxLength": 240 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["active", "prospect", "inactive"] },
+        "commercialId": { "type": "string", "maxLength": 128 },
+        "commercialName": { "type": "string", "maxLength": 120 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Commercial": {
+      "title": "Commercial",
+      "description": "Agent commercial et zone de couverture.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "zone": { "type": "string", "maxLength": 140 },
+        "active": { "type": "boolean" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "zone", "active", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Livreur": {
+      "title": "Livreur",
+      "description": "Chauffeur-livreur, véhicule attribué et position GPS Abidjan.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "whatsapp": { "type": "string", "maxLength": 40 },
+        "vehicle": { "type": "string", "maxLength": 120 },
+        "zone": { "type": "string", "maxLength": 120 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "active": { "type": "boolean" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "zone", "active", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Article du catalogue IVOPACK (produit fini, matière première, emballage, pièce de rechange) et niveau de stock.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "volume": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "enum": ["produit_fini", "matiere_premiere", "emballage", "piece_rechange"] },
+        "price": { "type": "number" },
+        "unitCost": { "type": "number" },
+        "stockQuantity": { "type": "number" },
+        "stockThreshold": { "type": "number" },
+        "packagingLabel": { "type": "string", "maxLength": 40 },
+        "unitsPerPackaging": { "type": "number" },
+        "bomSummary": { "type": "string", "maxLength": 240 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "price", "unitCost", "stockQuantity", "stockThreshold", "ownerId", "createdAt", "updatedAt"]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "Mouvement d'entrée ou de sortie de stock.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "type": { "type": "string", "enum": ["entry", "exit"] },
+        "quantity": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 240 },
+        "reference": { "type": "string", "maxLength": 80 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "productName", "type", "quantity", "reason", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Commande client avec lignes d'articles, remise, affectation livreur et suivi livraison.",
+      "type": "object",
+      "properties": {
+        "reference": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clientName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "commercialId": { "type": "string", "maxLength": 128 },
+        "commercialName": { "type": "string", "maxLength": 120 },
+        "livreurId": { "type": "string", "maxLength": 128 },
+        "livreurName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "preparing", "delivering", "delivered", "cancelled"] },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discountCode": { "type": "string", "maxLength": 40 },
+        "discountPercent": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "deliveryDate": { "type": "string", "maxLength": 20 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "fneCertified": { "type": "boolean" },
+        "deliverySlipRef": { "type": "string", "maxLength": 60 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reference", "clientId", "clientName", "status", "items", "total", "ownerId", "createdAt", "updatedAt"]
+    },
+    "ProductionOrder": {
+      "title": "ProductionOrder",
+      "description": "Ordre de fabrication (OF) et bilan des coûts de production.",
+      "type": "object",
+      "properties": {
+        "reference": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "volume": { "type": "string", "maxLength": 40 },
+        "quantityPlanned": { "type": "number" },
+        "quantityProduced": { "type": "number" },
+        "quantityRejected": { "type": "number" },
+        "status": { "type": "string", "enum": ["planned", "in_progress", "completed", "cancelled"] },
+        "plannedStart": { "type": "string", "maxLength": 20 },
+        "plannedEnd": { "type": "string", "maxLength": 20 },
+        "materialCost": { "type": "number" },
+        "laborCost": { "type": "number" },
+        "electricityCost": { "type": "number" },
+        "waterCost": { "type": "number" },
+        "stockValidated": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reference", "title", "productName", "quantityPlanned", "quantityProduced", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "ProductionStop": {
+      "title": "ProductionStop",
+      "description": "Arrêt de production enregistré sur ligne de soufflage.",
+      "type": "object",
+      "properties": {
+        "orderRef": { "type": "string", "maxLength": 60 },
+        "stopType": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["panne", "changement", "organisationnel"] },
+        "durationMinutes": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["stopType", "category", "durationMinutes", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Equipment": {
+      "title": "Equipment",
+      "description": "Machine ou équipement industriel de l'usine IVOPACK.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "category": { "type": "string", "maxLength": 80 },
+        "location": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["operational", "maintenance", "down"] },
+        "lastMaintenance": { "type": "string", "maxLength": 20 },
+        "nextMaintenance": { "type": "string", "maxLength": 20 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "code", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "MaintenanceOrder": {
+      "title": "MaintenanceOrder",
+      "description": "Ordre de maintenance préventive ou corrective.",
+      "type": "object",
+      "properties": {
+        "reference": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "type": { "type": "string", "enum": ["preventive", "corrective"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "status": { "type": "string", "enum": ["open", "in_progress", "completed", "cancelled"] },
+        "scheduledDate": { "type": "string", "maxLength": 20 },
+        "partsUsed": { "type": "string", "maxLength": 240 },
+        "cost": { "type": "number" },
+        "description": { "type": "string", "maxLength": 600 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reference", "equipmentName", "title", "type", "priority", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "FneInvoice": {
+      "title": "FneInvoice",
+      "description": "Facture Normalisée Électronique (DGI Côte d'Ivoire).",
+      "type": "object",
+      "properties": {
+        "fneReference": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "orderReference": { "type": "string", "maxLength": 60 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "clientNcc": { "type": "string", "maxLength": 60 },
+        "paymentMethod": { "type": "string", "maxLength": 40 },
+        "items": { "type": "array" },
+        "totalHt": { "type": "number" },
+        "tvaRate": { "type": "number" },
+        "tvaAmount": { "type": "number" },
+        "totalTtc": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "certified", "cancelled"] },
+        "environment": { "type": "string", "enum": ["sandbox", "production"] },
+        "pointOfSale": { "type": "string", "maxLength": 100 },
+        "verificationCode": { "type": "string", "maxLength": 80 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fneReference", "clientName", "items", "totalHt", "tvaRate", "tvaAmount", "totalTtc", "status", "environment", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CashRegister": {
+      "title": "CashRegister",
+      "description": "Caisse de trésorerie IVOPACK.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "openingBalance": { "type": "number" },
+        "status": { "type": "string", "enum": ["open", "closed"] },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "openingBalance", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CashTransaction": {
+      "title": "CashTransaction",
+      "description": "Encaissement ou décaissement comptable en FCFA.",
+      "type": "object",
+      "properties": {
+        "registerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "registerName": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "accountCode": { "type": "string", "maxLength": 20 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "bank_transfer", "mobile_money", "check"] },
+        "description": { "type": "string", "maxLength": 300 },
+        "reference": { "type": "string", "maxLength": 80 },
+        "linkedOrderRef": { "type": "string", "maxLength": 60 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["registerId", "type", "category", "amount", "paymentMethod", "ownerId", "createdAt", "updatedAt"]
+    },
+    "SpendingIntention": {
+      "title": "SpendingIntention",
+      "description": "Intention de dépense soumise à validation de la Direction.",
+      "type": "object",
+      "properties": {
+        "service": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 100 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "bank_transfer", "mobile_money", "check"] },
+        "description": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "requesterName": { "type": "string", "maxLength": 120 },
+        "rejectionReason": { "type": "string", "maxLength": 300 },
+        "validatedBy": { "type": "string", "maxLength": 120 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["service", "title", "amount", "paymentMethod", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "Fiche véhicule de la flotte logistique IVOPACK.",
+      "type": "object",
+      "properties": {
+        "registration": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "year": { "type": "number" },
+        "fuelType": { "type": "string", "enum": ["diesel", "essence", "hybride"] },
+        "currentMileage": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "maintenance", "inactive"] },
+        "driverName": { "type": "string", "maxLength": 120 },
+        "insuranceExpiry": { "type": "string", "maxLength": 20 },
+        "technicalVisitExpiry": { "type": "string", "maxLength": 20 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["registration", "brand", "model", "fuelType", "currentMileage", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "FuelLog": {
+      "title": "FuelLog",
+      "description": "Suivi des pleins de carburant et entretiens véhicules.",
+      "type": "object",
+      "properties": {
+        "vehicleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "vehicleReg": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "logType": { "type": "string", "enum": ["fuel", "maintenance"] },
+        "date": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "liters": { "type": "number" },
+        "amount": { "type": "number" },
+        "mileage": { "type": "number" },
+        "stationOrVendor": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 300 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["vehicleId", "vehicleReg", "logType", "date", "amount", "mileage", "ownerId", "createdAt", "updatedAt"]
+    },
+    "DiscountCoupon": {
+      "title": "DiscountCoupon",
+      "description": "Bon de réduction commercial IVOPACK.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "percentage": { "type": "number" },
+        "validFrom": { "type": "string", "maxLength": 20 },
+        "validUntil": { "type": "string", "maxLength": 20 },
+        "maxUses": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "assignedClientName": { "type": "string", "maxLength": 140 },
+        "active": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "label", "percentage", "maxUses", "usedCount", "active", "ownerId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Profils utilisateurs et rôles RBAC" },
+    "/settings/{settingId}": { "schema": { "$ref": "#/entities/CompanySettings" }, "description": "Paramètres entreprise et configuration FNE" },
+    "/clients/{clientId}": { "schema": { "$ref": "#/entities/Client" }, "description": "Base clients et prospects" },
+    "/commercials/{commercialId}": { "schema": { "$ref": "#/entities/Commercial" }, "description": "Équipe commerciale" },
+    "/livreurs/{livreurId}": { "schema": { "$ref": "#/entities/Livreur" }, "description": "Équipe livreurs et géolocalisation" },
+    "/products/{productId}": { "schema": { "$ref": "#/entities/Product" }, "description": "Catalogue produits et stock courant" },
+    "/stock_movements/{movementId}": { "schema": { "$ref": "#/entities/StockMovement" }, "description": "Historique des mouvements de stock" },
+    "/orders/{orderId}": { "schema": { "$ref": "#/entities/Order" }, "description": "Commandes clients et suivi livraisons" },
+    "/production_orders/{orderId}": { "schema": { "$ref": "#/entities/ProductionOrder" }, "description": "Ordres de fabrication et rapports" },
+    "/production_stops/{stopId}": { "schema": { "$ref": "#/entities/ProductionStop" }, "description": "Arrêts lignes de production" },
+    "/equipment/{equipmentId}": { "schema": { "$ref": "#/entities/Equipment" }, "description": "Parc équipements industriels" },
+    "/maintenance_orders/{orderId}": { "schema": { "$ref": "#/entities/MaintenanceOrder" }, "description": "Ordres de maintenance" },
+    "/fne_invoices/{invoiceId}": { "schema": { "$ref": "#/entities/FneInvoice" }, "description": "Factures normalisées FNE" },
+    "/cash_registers/{registerId}": { "schema": { "$ref": "#/entities/CashRegister" }, "description": "Caisses de trésorerie" },
+    "/cash_transactions/{txId}": { "schema": { "$ref": "#/entities/CashTransaction" }, "description": "Transactions de caisse" },
+    "/spending_intentions/{intentionId}": { "schema": { "$ref": "#/entities/SpendingIntention" }, "description": "Demandes et intentions de dépenses" },
+    "/vehicles/{vehicleId}": { "schema": { "$ref": "#/entities/Vehicle" }, "description": "Flotte de véhicules" },
+    "/fuel_logs/{logId}": { "schema": { "$ref": "#/entities/FuelLog" }, "description": "Suivi carburant et entretiens véhicules" },
+    "/discount_coupons/{couponId}": { "schema": { "$ref": "#/entities/DiscountCoupon" }, "description": "Bons de réduction" }
+  }
+}

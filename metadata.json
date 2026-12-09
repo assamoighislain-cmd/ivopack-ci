@@ -1,0 +1,6 @@
+{
+  "name": "IVOPACK CRM",
+  "description": "Application ERP & CRM de gestion commerciale, stocks, production, logistique, maintenance, facturation FNE et trésorerie pour IVOPACK CI.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
