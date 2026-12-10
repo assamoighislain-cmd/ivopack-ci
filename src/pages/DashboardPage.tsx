@@ -128,9 +128,9 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: PageId) => void 
         subtitle={`${settings?.companyName || 'IVOPACK CI'} · ${settings?.address || 'Zone Industrielle de Yopougon, Abidjan'}`}
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
-            <label className="inline-flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm text-slate-700">
-              <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
-              <span className="text-xs font-medium text-slate-500">Mois</span>
+            <label className="inline-flex items-center gap-2 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors">
+              <Calendar className="w-4 h-4 text-sky-600 shrink-0" />
+              <span className="text-xs font-semibold text-slate-500">Mois</span>
               <input
                 type="month"
                 value={selectedMonth}
@@ -138,7 +138,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: PageId) => void 
                   if (e.target.value) setSelectedMonth(e.target.value);
                 }}
                 aria-label="Mois du tableau de bord"
-                className="text-sm font-medium text-slate-900 bg-transparent focus:outline-none cursor-pointer"
+                className="text-sm font-semibold text-slate-900 bg-transparent focus:outline-none cursor-pointer"
               />
             </label>
             {(role === 'admin' || role === 'commercial') && (
@@ -191,7 +191,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: PageId) => void 
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
-        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6">
+        <section className="lg:col-span-7 bg-white border border-slate-200/80 rounded-2xl p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
           <div className="flex items-center justify-between mb-5">
             <div>
               <h3 className="font-display text-base font-semibold text-slate-900">
@@ -205,7 +205,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: PageId) => void 
               <button
                 type="button"
                 onClick={() => onNavigate('sales-report')}
-                className="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:text-sky-800 cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:text-sky-800 cursor-pointer"
               >
                 Rapport commercial
                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -231,23 +231,23 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: PageId) => void 
                   />
                   <Tooltip
                     formatter={(value) => [formatFcfa(Number(value)), 'CA mensuel']}
-                    contentStyle={{ borderRadius: 8, borderColor: '#e2e8f0', fontSize: 12 }}
+                    contentStyle={{ borderRadius: 12, borderColor: '#e2e8f0', boxShadow: '0 8px 24px rgba(15,23,42,0.08)', fontSize: 12 }}
                   />
-                  <Bar dataKey="montant" fill="#0284c7" radius={[6, 6, 0, 0]} maxBarSize={44} />
+                  <Bar dataKey="montant" fill="#0284c7" radius={[8, 8, 0, 0]} maxBarSize={44} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           )}
         </section>
 
-        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between">
+        <section className="lg:col-span-5 bg-white border border-slate-200/80 rounded-2xl p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-display text-base font-semibold text-slate-900">Points d'attention usine</h3>
               <button
                 type="button"
                 onClick={() => onNavigate('stock')}
-                className="text-xs font-medium text-sky-700 hover:text-sky-800 cursor-pointer"
+                className="text-xs font-semibold text-sky-700 hover:text-sky-800 cursor-pointer"
               >
                 Voir les stocks
               </button>
@@ -303,8 +303,8 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: PageId) => void 
         </section>
       </div>
 
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden mb-6">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+      <section className="bg-white border border-slate-200/80 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden mb-6">
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
           <div>
             <h3 className="font-display text-base font-semibold text-slate-900">
               Synthèse des articles livrés ({deliveredItemsSummary.length})
@@ -318,7 +318,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: PageId) => void 
             <button
               type="button"
               onClick={() => onNavigate('sales-report')}
-              className="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:text-sky-800 cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:text-sky-800 cursor-pointer"
             >
               Rapport commercial
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -328,7 +328,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: PageId) => void 
         <div className="overflow-x-auto max-h-80 overflow-y-auto">
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10">
-              <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500">
+              <tr className="border-b border-slate-200/80 bg-slate-50/90 text-left text-xs font-semibold text-slate-500">
                 <th className="px-6 py-3">Article</th>
                 <th className="px-6 py-3 text-right">Commandes</th>
                 <th className="px-6 py-3 text-right">Quantité livrée</th>
@@ -397,8 +397,8 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: PageId) => void 
         </div>
       </section>
 
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden mb-6">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+      <section className="bg-white border border-slate-200/80 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden mb-6">
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
           <div>
             <h3 className="font-display text-base font-semibold text-slate-900">
               Commandes livrées ({monthlyOrders.length})
@@ -411,7 +411,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: PageId) => void 
             <button
               type="button"
               onClick={() => onNavigate('orders')}
-              className="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:text-sky-800 cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:text-sky-800 cursor-pointer"
             >
               Voir les commandes
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -421,7 +421,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: PageId) => void 
         <div className="overflow-x-auto max-h-80 overflow-y-auto">
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10">
-              <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500">
+              <tr className="border-b border-slate-200/80 bg-slate-50/90 text-left text-xs font-semibold text-slate-500">
                 <th className="px-6 py-3">Référence</th>
                 <th className="px-6 py-3">Client</th>
                 <th className="px-6 py-3">Commercial</th>
@@ -457,13 +457,13 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: PageId) => void 
         </div>
       </section>
 
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+      <section className="bg-white border border-slate-200/80 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
           <h3 className="font-display text-base font-semibold text-slate-900">Dernières commandes</h3>
           <button
             type="button"
             onClick={() => onNavigate('orders')}
-            className="text-xs font-medium text-sky-700 hover:text-sky-800 cursor-pointer"
+            className="text-xs font-semibold text-sky-700 hover:text-sky-800 cursor-pointer"
           >
             Toutes les commandes
           </button>
@@ -471,7 +471,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: PageId) => void 
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500">
+              <tr className="border-b border-slate-200/80 bg-slate-50/90 text-left text-xs font-semibold text-slate-500">
                 <th className="px-6 py-3">Référence</th>
                 <th className="px-6 py-3">Client</th>
                 <th className="px-6 py-3">Commercial</th>

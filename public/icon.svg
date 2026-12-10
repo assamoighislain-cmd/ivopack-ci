@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0ea5e9" />
+      <stop offset="100%" stop-color="#0369a1" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <rect x="220" y="76" width="72" height="32" rx="12" fill="#e0f2fe" />
+  <rect x="210" y="102" width="92" height="48" rx="16" fill="#ffffff" />
+  <rect x="176" y="142" width="160" height="282" rx="34" fill="#ffffff" />
+  <rect x="176" y="286" width="160" height="138" rx="28" fill="#bae6fd" />
+  <rect x="176" y="286" width="160" height="24" fill="#bae6fd" />
+  <text
+    x="256"
+    y="236"
+    text-anchor="middle"
+    dominant-baseline="middle"
+    font-family="Outfit, Arial, Helvetica, sans-serif"
+    font-weight="800"
+    font-size="68"
+    letter-spacing="-2"
+    fill="#0284c7"
+  >IP</text>
+</svg>

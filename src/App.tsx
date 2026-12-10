@@ -3,6 +3,7 @@ import { AppShell } from './components/AppShell';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { IvopackLogo } from './components/IvopackLogo';
 import { LoginScreen } from './components/LoginScreen';
+import { OfflineBanner } from './components/PWAInstallButton';
 import { ErpProvider, useErp } from './context/ErpContext';
 import { isSupabaseConfigured } from './supabase';
 import { ClientMapPage } from './pages/ClientMapPage';
@@ -32,10 +33,10 @@ function ErpWorkspace() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+      <div className="min-h-screen bg-[#F4F7FB] flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-2 border-sky-600 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="mt-3 text-sm text-slate-600">Chargement de IVOPACK CRM...</p>
+          <p className="mt-3 text-sm font-medium text-slate-600">Chargement de IVOPACK CRM...</p>
         </div>
       </div>
     );
@@ -138,6 +139,7 @@ export default function App() {
     <ErrorBoundary>
       <ErpProvider>
         <ErpWorkspace />
+        <OfflineBanner />
       </ErpProvider>
     </ErrorBoundary>
   );

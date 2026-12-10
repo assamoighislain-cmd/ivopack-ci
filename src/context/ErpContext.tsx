@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
 import {
@@ -218,8 +218,24 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const loadWorkspaceData = useCallback(async (activeUser: User) => {
-    setLoadingData(true);
+  const currentUserIdRef = useRef<string | null>(null);
+  const inFlightRef = useRef(false);
+  const pendingSilentRef = useRef(false);
+  const lastSyncAtRef = useRef(0);
+
+  const loadWorkspaceData = useCallback(async (activeUser: User, options?: { silent?: boolean }) => {
+    const silent = Boolean(options?.silent);
+    if (inFlightRef.current) {
+      if (silent) {
+        pendingSilentRef.current = true;
+      }
+      return;
+    }
+
+    inFlightRef.current = true;
+    if (!silent) {
+      setLoadingData(true);
+    }
     try {
       const [
         rawSettings,
@@ -274,6 +290,9 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         safeSelect('vehicle_maintenance', '*', { col: 'date', ascending: false }),
         safeSelect('discount_coupons', '*', { col: 'created_at', ascending: false }),
       ]);
+
+      // Ignore stale responses if the user signed out or switched mid-fetch
+      if (currentUserIdRef.current !== activeUser.id) return;
 
       // Settings
       const sRow = rawSettings[0] || null;
@@ -803,17 +822,39 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         createdAt: r.created_at,
       }));
       setDiscountCoupons(mappedCoupons);
+      lastSyncAtRef.current = Date.now();
     } finally {
-      setLoadingData(false);
+      inFlightRef.current = false;
+      if (!silent) {
+        setLoadingData(false);
+      }
+      if (pendingSilentRef.current && currentUserIdRef.current === activeUser.id) {
+        pendingSilentRef.current = false;
+        void loadWorkspaceData(activeUser, { silent: true });
+      }
     }
   }, []);
 
   const syncSessionUser = useCallback(
-    async (sbUser: User | null) => {
-      setUser(sbUser);
+    async (sbUser: User | null, event?: string) => {
       if (!sbUser) {
+        currentUserIdRef.current = null;
+        setUser(null);
         setProfile(null);
         setAuthReady(true);
+        return;
+      }
+
+      const isSameUser = currentUserIdRef.current === sbUser.id;
+      currentUserIdRef.current = sbUser.id;
+      setUser(sbUser);
+
+      // Keep the active page, open dialogs, filters, and scroll position untouched on background auth refreshes
+      if (isSameUser) {
+        if (event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
+          return;
+        }
+        void loadWorkspaceData(sbUser, { silent: true });
         return;
       }
 
@@ -823,6 +864,8 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
           .select('*')
           .eq('id', sbUser.id)
           .maybeSingle();
+
+        if (currentUserIdRef.current !== sbUser.id) return;
 
         const activeProfile: UserProfile = prof
           ? {
@@ -845,7 +888,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
 
         setProfile(activeProfile);
         setAuthReady(true);
-        await loadWorkspaceData(sbUser);
+        await loadWorkspaceData(sbUser, { silent: false });
       } catch {
         setAuthReady(true);
       }
@@ -856,11 +899,11 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let mounted = true;
     void supabase.auth.getSession().then(({ data }) => {
-      if (mounted) void syncSessionUser(data.session?.user ?? null);
+      if (mounted) void syncSessionUser(data.session?.user ?? null, 'INITIAL_SESSION');
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (mounted) void syncSessionUser(session?.user ?? null);
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (mounted) void syncSessionUser(session?.user ?? null, event);
     });
 
     return () => {
@@ -868,6 +911,93 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       listener.subscription.unsubscribe();
     };
   }, [syncSessionUser]);
+
+  // Silent background synchronization (Supabase Realtime + periodic polling + tab visibility + reconnect)
+  // Updates data smoothly in place without ever reloading or resetting the active page.
+  useEffect(() => {
+    if (!user) return;
+    const activeUser = user;
+    let debounceTimer: number | null = null;
+
+    const scheduleSilentSync = () => {
+      if (debounceTimer !== null) {
+        window.clearTimeout(debounceTimer);
+      }
+      debounceTimer = window.setTimeout(() => {
+        debounceTimer = null;
+        if (currentUserIdRef.current === activeUser.id) {
+          void loadWorkspaceData(activeUser, { silent: true });
+        }
+      }, 650);
+    };
+
+    const watchedTables = [
+      'orders',
+      'order_items',
+      'clients',
+      'products',
+      'stock',
+      'stock_movements',
+      'production_orders',
+      'production_stops',
+      'equipment',
+      'maintenance_orders',
+      'fne_invoices',
+      'cash_registers',
+      'cash_transactions',
+      'spending_intentions',
+      'commercials',
+      'livreurs',
+      'vehicles',
+      'vehicle_maintenance',
+      'discount_coupons',
+      'company_settings',
+      'user_profiles',
+    ];
+
+    const channel = supabase.channel(`ivopack-bg-sync-${activeUser.id}`);
+    watchedTables.forEach((table) => {
+      channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table },
+        () => {
+          scheduleSilentSync();
+        }
+      );
+    });
+    channel.subscribe();
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine !== false) {
+        void loadWorkspaceData(activeUser, { silent: true });
+      }
+    }, 30000);
+
+    const handleVisibilityChange = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        navigator.onLine !== false &&
+        Date.now() - lastSyncAtRef.current > 5000
+      ) {
+        void loadWorkspaceData(activeUser, { silent: true });
+      }
+    };
+
+    const handleOnline = () => {
+      void loadWorkspaceData(activeUser, { silent: true });
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('online', handleOnline);
+
+    return () => {
+      if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('online', handleOnline);
+      void supabase.removeChannel(channel);
+    };
+  }, [user, loadWorkspaceData]);
 
   const signInWithPassword = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
@@ -889,7 +1019,12 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
 
   const refreshAll = useCallback(async () => {
     if (!user) return;
-    await loadWorkspaceData(user);
+    await loadWorkspaceData(user, { silent: false });
+  }, [user, loadWorkspaceData]);
+
+  const refreshSilent = useCallback(async () => {
+    if (!user) return;
+    await loadWorkspaceData(user, { silent: true });
   }, [user, loadWorkspaceData]);
 
   const runDemoSeed = useCallback(async () => {
@@ -1227,10 +1362,10 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         insertedId = str(data?.id);
       }
 
-      await refreshAll();
+      await refreshSilent();
       return insertedId;
     },
-    [user, refreshAll]
+    [user, refreshSilent]
   );
 
   const updateEntity = useCallback(
@@ -1376,9 +1511,9 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         if (error) throw new Error(error.message);
       }
 
-      await refreshAll();
+      await refreshSilent();
     },
-    [user, refreshAll]
+    [user, refreshSilent]
   );
 
   const deleteEntity = useCallback(
@@ -1396,9 +1531,9 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       const table = tableMap[collectionName] || collectionName;
       const { error } = await supabase.from(table).delete().eq('id', id);
       if (error) throw new Error(error.message);
-      await refreshAll();
+      await refreshSilent();
     },
-    [user, refreshAll]
+    [user, refreshSilent]
   );
 
   const saveCompanySettings = useCallback(
@@ -1417,9 +1552,9 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         const { error } = await supabase.from('company_settings').update(patch).eq('id', settingsRowId);
         if (error) throw new Error(error.message);
       }
-      await refreshAll();
+      await refreshSilent();
     },
-    [user, settingsRowId, refreshAll]
+    [user, settingsRowId, refreshSilent]
   );
 
   return (
