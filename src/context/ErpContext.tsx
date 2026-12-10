@@ -187,6 +187,8 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
 
   const [settings, setSettings] = useState<CompanySettings | null>(null);
   const [settingsRowId, setSettingsRowId] = useState<string | null>(null);
+  const [fneSettingsRowId, setFneSettingsRowId] = useState<string | null>(null);
+  const fneApiUrlRef = useRef<string>('');
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [commercials, setCommercials] = useState<Commercial[]>([]);
@@ -297,21 +299,45 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       // Settings
       const sRow = rawSettings[0] || null;
       const fneCfg = rawFneSettings[0] || null;
+      setFneSettingsRowId(fneCfg ? str(fneCfg.id) || null : null);
+
+      const rawApiUrl = str(fneCfg?.api_url);
+      fneApiUrlRef.current = rawApiUrl;
+
+      let localContact: { address?: string; phone?: string; email?: string; fneEnvironment?: 'sandbox' | 'production' } = {};
+      try {
+        const stored = window.localStorage.getItem('ivopack_company_contact_v1');
+        if (stored) localContact = JSON.parse(stored);
+      } catch {
+        // Ignore storage errors
+      }
+
+      const inferredEnv: 'sandbox' | 'production' =
+        str(fneCfg?.environment) === 'production'
+          ? 'production'
+          : str(fneCfg?.environment) === 'sandbox'
+            ? 'sandbox'
+            : rawApiUrl
+              ? /dgi\.gouv\.ci/i.test(rawApiUrl) && !/sandbox|test/i.test(rawApiUrl)
+                ? 'production'
+                : 'sandbox'
+              : localContact.fneEnvironment || 'sandbox';
+
       if (sRow) {
-        setSettingsRowId(str(sRow.id));
+        setSettingsRowId(str(sRow.id) || null);
         setSettings({
           id: str(sRow.id, 'default'),
           ownerId: activeUser.id,
           companyName: str(sRow.company_name, 'IVOPACK CI'),
-          address: str(sRow.address, "Zone Industrielle de Yopougon, Abidjan, Côte d'Ivoire"),
-          phone: str(sRow.phone),
-          email: str(sRow.email),
+          address: str(sRow.address, localContact.address ?? "Zone Industrielle de Yopougon, Abidjan, Côte d'Ivoire"),
+          phone: str(sRow.phone, localContact.phone ?? ''),
+          email: str(sRow.email, localContact.email ?? ''),
           monthlyRevenueTarget: num(sRow.monthly_revenue_target, 15000000),
-          fneEnvironment: (str(fneCfg?.environment || sRow.fne_environment) === 'production' ? 'production' : 'sandbox'),
-          fnePointOfSale: str(fneCfg?.point_of_sale || sRow.fne_point_of_sale, 'Abidjan-Yopougon'),
-          fneEstablishment: str(fneCfg?.establishment || sRow.fne_establishment, 'IVOPACK CI'),
-          fneCommercialMessage: str(fneCfg?.commercial_message || sRow.fne_commercial_message),
-          fneFooter: str(fneCfg?.footer || sRow.fne_footer),
+          fneEnvironment: inferredEnv,
+          fnePointOfSale: str(fneCfg?.point_of_sale, 'Abidjan-Yopougon'),
+          fneEstablishment: str(fneCfg?.establishment, 'IVOPACK CI'),
+          fneCommercialMessage: str(fneCfg?.commercial_message),
+          fneFooter: str(fneCfg?.footer),
           demoSeeded: true,
         });
       } else {
@@ -320,9 +346,15 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
           id: 'default',
           ownerId: activeUser.id,
           companyName: 'IVOPACK CI',
-          address: "Zone Industrielle de Yopougon, Abidjan, Côte d'Ivoire",
+          address: localContact.address ?? "Zone Industrielle de Yopougon, Abidjan, Côte d'Ivoire",
+          phone: localContact.phone ?? '',
+          email: localContact.email ?? '',
           monthlyRevenueTarget: 15000000,
-          fneEnvironment: 'sandbox',
+          fneEnvironment: inferredEnv,
+          fnePointOfSale: str(fneCfg?.point_of_sale, 'Abidjan-Yopougon'),
+          fneEstablishment: str(fneCfg?.establishment, 'IVOPACK CI'),
+          fneCommercialMessage: str(fneCfg?.commercial_message),
+          fneFooter: str(fneCfg?.footer),
           demoSeeded: true,
         });
       }
@@ -952,6 +984,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       'vehicle_maintenance',
       'discount_coupons',
       'company_settings',
+      'fne_settings',
       'user_profiles',
     ];
 
@@ -1539,22 +1572,92 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   const saveCompanySettings = useCallback(
     async (payload: Partial<CompanySettings>) => {
       if (!user) throw new Error('Authentification requise.');
-      const patch: Row = {
-        updated_at: new Date().toISOString(),
-      };
-      if (payload.companyName !== undefined) patch.company_name = payload.companyName;
-      if (payload.address !== undefined) patch.address = payload.address;
-      if (payload.phone !== undefined) patch.phone = payload.phone;
-      if (payload.email !== undefined) patch.email = payload.email;
-      if (payload.monthlyRevenueTarget !== undefined) patch.monthly_revenue_target = payload.monthlyRevenueTarget;
+      const now = new Date().toISOString();
 
-      if (settingsRowId) {
-        const { error } = await supabase.from('company_settings').update(patch).eq('id', settingsRowId);
-        if (error) throw new Error(error.message);
+      // Persist contact fields not present in the company_settings table locally so PDFs and UI stay up to date
+      try {
+        const prevRaw = window.localStorage.getItem('ivopack_company_contact_v1');
+        const prev = prevRaw ? JSON.parse(prevRaw) : {};
+        const nextContact = {
+          ...prev,
+          ...(payload.address !== undefined ? { address: payload.address } : {}),
+          ...(payload.phone !== undefined ? { phone: payload.phone } : {}),
+          ...(payload.email !== undefined ? { email: payload.email } : {}),
+          ...(payload.fneEnvironment !== undefined ? { fneEnvironment: payload.fneEnvironment } : {}),
+        };
+        window.localStorage.setItem('ivopack_company_contact_v1', JSON.stringify(nextContact));
+      } catch {
+        // Ignore storage errors
       }
+
+      // 1. Update or insert company_settings using only verified database columns
+      const companyPatch: Row = { updated_at: now };
+      if (payload.companyName !== undefined) companyPatch.company_name = payload.companyName;
+      if (payload.monthlyRevenueTarget !== undefined) {
+        companyPatch.monthly_revenue_target = payload.monthlyRevenueTarget;
+      }
+
+      if (Object.keys(companyPatch).length > 1) {
+        if (settingsRowId) {
+          const { error } = await supabase.from('company_settings').update(companyPatch).eq('id', settingsRowId);
+          if (error) throw new Error(error.message);
+        } else {
+          const { data, error } = await supabase
+            .from('company_settings')
+            .insert(companyPatch)
+            .select('id')
+            .single();
+          if (error) throw new Error(error.message);
+          if (data?.id) setSettingsRowId(str(data.id));
+        }
+      }
+
+      // 2. Update or insert fne_settings using only verified database columns
+      const fnePatch: Row = { updated_at: now };
+      if (payload.fnePointOfSale !== undefined) fnePatch.point_of_sale = payload.fnePointOfSale || null;
+      if (payload.fneEstablishment !== undefined) fnePatch.establishment = payload.fneEstablishment || null;
+      if (payload.fneCommercialMessage !== undefined) {
+        fnePatch.commercial_message = payload.fneCommercialMessage || null;
+      }
+      if (payload.fneFooter !== undefined) fnePatch.footer = payload.fneFooter || null;
+      if (payload.fneEnvironment !== undefined) {
+        const currentUrl = fneApiUrlRef.current;
+        const currentIsProd = /dgi\.gouv\.ci/i.test(currentUrl) && !/sandbox|test/i.test(currentUrl);
+        if (payload.fneEnvironment === 'production' && !currentIsProd) {
+          fnePatch.api_url = 'https://www.services.fne.dgi.gouv.ci/ws';
+        } else if (payload.fneEnvironment === 'sandbox' && (currentIsProd || !currentUrl)) {
+          fnePatch.api_url = 'http://54.247.95.108/ws';
+        }
+      }
+
+      if (Object.keys(fnePatch).length > 1) {
+        if (fneSettingsRowId) {
+          const { error } = await supabase.from('fne_settings').update(fnePatch).eq('id', fneSettingsRowId);
+          if (error) throw new Error(error.message);
+        } else {
+          const { data, error } = await supabase
+            .from('fne_settings')
+            .insert(fnePatch)
+            .select('id')
+            .single();
+          if (error) throw new Error(error.message);
+          if (data?.id) setFneSettingsRowId(str(data.id));
+        }
+      }
+
+      // Apply immediately to local state so UI reflects saved values without flicker
+      setSettings((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...payload,
+            }
+          : prev
+      );
+
       await refreshSilent();
     },
-    [user, settingsRowId, refreshSilent]
+    [user, settingsRowId, fneSettingsRowId, refreshSilent]
   );
 
   return (

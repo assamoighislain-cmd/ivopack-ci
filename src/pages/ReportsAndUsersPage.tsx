@@ -747,6 +747,7 @@ export function ActivityReportPage() {
 export function UsersAndSettingsPage() {
   const { users, settings, user, updateEntity, saveCompanySettings, notify } = useErp();
   const [savingSettings, setSavingSettings] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
 
   const [cfg, setCfg] = useState({
     companyName: settings?.companyName || 'IVOPACK CI',
@@ -761,8 +762,13 @@ export function UsersAndSettingsPage() {
     fneFooter: settings?.fneFooter || 'IVOPACK CI — Emballages & Bouteilles PET',
   });
 
+  const updateField = <K extends keyof typeof cfg>(key: K, value: (typeof cfg)[K]) => {
+    setIsDirty(true);
+    setCfg((prev) => ({ ...prev, [key]: value }));
+  };
+
   useEffect(() => {
-    if (!settings) return;
+    if (!settings || isDirty) return;
     setCfg({
       companyName: settings.companyName || 'IVOPACK CI',
       address: settings.address || '',
@@ -775,7 +781,7 @@ export function UsersAndSettingsPage() {
       fneCommercialMessage: settings.fneCommercialMessage || '',
       fneFooter: settings.fneFooter || '',
     });
-  }, [settings]);
+  }, [settings, isDirty]);
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -793,6 +799,7 @@ export function UsersAndSettingsPage() {
         fneCommercialMessage: clampStr(cfg.fneCommercialMessage, 240),
         fneFooter: clampStr(cfg.fneFooter, 240),
       });
+      setIsDirty(false);
       notify('Paramètres IVOPACK enregistrés.', 'success');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Erreur sauvegarde paramètres.', 'error');
@@ -877,48 +884,48 @@ export function UsersAndSettingsPage() {
         </div>
       </section>
 
-      <section className="bg-white border border-slate-200 rounded-xl p-6">
+      <section className="bg-white border border-slate-200/80 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-6">
         <h3 className="font-display text-base font-semibold text-slate-900 mb-4">Paramètres entreprise & Facturation FNE</h3>
         <form onSubmit={handleSaveSettings} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Raison sociale" required>
-              <input type="text" required value={cfg.companyName} onChange={(e) => setCfg({ ...cfg, companyName: e.target.value })} className={INPUT_CLS} />
+              <input type="text" required value={cfg.companyName} onChange={(e) => updateField('companyName', e.target.value)} className={INPUT_CLS} />
             </Field>
             <Field label="Objectif mensuel CA (FCFA)" required>
-              <input type="number" min={0} required value={cfg.monthlyRevenueTarget} onChange={(e) => setCfg({ ...cfg, monthlyRevenueTarget: e.target.value })} className={`${INPUT_CLS} font-mono`} />
+              <input type="number" min={0} required value={cfg.monthlyRevenueTarget} onChange={(e) => updateField('monthlyRevenueTarget', e.target.value)} className={`${INPUT_CLS} font-mono`} />
             </Field>
             <Field label="Téléphone">
-              <input type="text" value={cfg.phone} onChange={(e) => setCfg({ ...cfg, phone: e.target.value })} className={INPUT_CLS} />
+              <input type="text" value={cfg.phone} onChange={(e) => updateField('phone', e.target.value)} className={INPUT_CLS} />
             </Field>
             <Field label="Email contact">
-              <input type="email" value={cfg.email} onChange={(e) => setCfg({ ...cfg, email: e.target.value })} className={INPUT_CLS} />
+              <input type="email" value={cfg.email} onChange={(e) => updateField('email', e.target.value)} className={INPUT_CLS} />
             </Field>
           </div>
           <Field label="Adresse du siège / Usine">
-            <input type="text" value={cfg.address} onChange={(e) => setCfg({ ...cfg, address: e.target.value })} className={INPUT_CLS} />
+            <input type="text" value={cfg.address} onChange={(e) => updateField('address', e.target.value)} className={INPUT_CLS} />
           </Field>
 
           <div className="pt-3 border-t border-slate-200 grid sm:grid-cols-3 gap-4">
             <Field label="Environnement FNE DGI">
-              <select value={cfg.fneEnvironment} onChange={(e) => setCfg({ ...cfg, fneEnvironment: e.target.value as 'sandbox' | 'production' })} className={INPUT_CLS}>
+              <select value={cfg.fneEnvironment} onChange={(e) => updateField('fneEnvironment', e.target.value as 'sandbox' | 'production')} className={INPUT_CLS}>
                 <option value="sandbox">Sandbox (Test)</option>
                 <option value="production">Production</option>
               </select>
             </Field>
             <Field label="Point de vente FNE">
-              <input type="text" value={cfg.fnePointOfSale} onChange={(e) => setCfg({ ...cfg, fnePointOfSale: e.target.value })} className={INPUT_CLS} />
+              <input type="text" value={cfg.fnePointOfSale} onChange={(e) => updateField('fnePointOfSale', e.target.value)} className={INPUT_CLS} />
             </Field>
             <Field label="Établissement FNE">
-              <input type="text" value={cfg.fneEstablishment} onChange={(e) => setCfg({ ...cfg, fneEstablishment: e.target.value })} className={INPUT_CLS} />
+              <input type="text" value={cfg.fneEstablishment} onChange={(e) => updateField('fneEstablishment', e.target.value)} className={INPUT_CLS} />
             </Field>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Message commercial facture">
-              <input type="text" value={cfg.fneCommercialMessage} onChange={(e) => setCfg({ ...cfg, fneCommercialMessage: e.target.value })} className={INPUT_CLS} />
+              <input type="text" value={cfg.fneCommercialMessage} onChange={(e) => updateField('fneCommercialMessage', e.target.value)} className={INPUT_CLS} />
             </Field>
             <Field label="Pied de page facture">
-              <input type="text" value={cfg.fneFooter} onChange={(e) => setCfg({ ...cfg, fneFooter: e.target.value })} className={INPUT_CLS} />
+              <input type="text" value={cfg.fneFooter} onChange={(e) => updateField('fneFooter', e.target.value)} className={INPUT_CLS} />
             </Field>
           </div>
 
