@@ -189,6 +189,13 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   const [settingsRowId, setSettingsRowId] = useState<string | null>(null);
   const [fneSettingsRowId, setFneSettingsRowId] = useState<string | null>(null);
   const fneApiUrlRef = useRef<string>('');
+  const contactOverrideRef = useRef<{
+    companyName?: string;
+    address?: string;
+    phone?: string;
+    email?: string;
+    fneEnvironment?: 'sandbox' | 'production';
+  }>({});
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [commercials, setCommercials] = useState<Commercial[]>([]);
@@ -304,16 +311,31 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       const rawApiUrl = str(fneCfg?.api_url);
       fneApiUrlRef.current = rawApiUrl;
 
-      let localContact: { address?: string; phone?: string; email?: string; fneEnvironment?: 'sandbox' | 'production' } = {};
-      try {
-        const stored = window.localStorage.getItem('ivopack_company_contact_v1');
-        if (stored) localContact = JSON.parse(stored);
-      } catch {
-        // Ignore storage errors
+      let storedContact: {
+        companyName?: string;
+        address?: string;
+        phone?: string;
+        email?: string;
+        fneEnvironment?: 'sandbox' | 'production';
+      } = {};
+      for (const readStore of [
+        () => window.localStorage.getItem('ivopack_company_contact_v1'),
+        () => window.sessionStorage.getItem('ivopack_company_contact_v1'),
+      ]) {
+        try {
+          const stored = readStore();
+          if (stored) {
+            storedContact = { ...JSON.parse(stored), ...storedContact };
+          }
+        } catch {
+          // Ignore storage errors
+        }
       }
+      const localContact = { ...storedContact, ...contactOverrideRef.current };
 
       const inferredEnv: 'sandbox' | 'production' =
-        str(fneCfg?.environment) === 'production'
+        localContact.fneEnvironment ??
+        (str(fneCfg?.environment) === 'production'
           ? 'production'
           : str(fneCfg?.environment) === 'sandbox'
             ? 'sandbox'
@@ -321,38 +343,49 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
               ? /dgi\.gouv\.ci/i.test(rawApiUrl) && !/sandbox|test/i.test(rawApiUrl)
                 ? 'production'
                 : 'sandbox'
-              : localContact.fneEnvironment || 'sandbox';
+              : 'sandbox');
+
+      const resolvedAddress =
+        localContact.address !== undefined
+          ? localContact.address
+          : str(sRow?.address, "Zone Industrielle de Yopougon, Abidjan, Côte d'Ivoire");
+      const resolvedPhone =
+        localContact.phone !== undefined ? localContact.phone : str(sRow?.phone);
+      const resolvedEmail =
+        localContact.email !== undefined ? localContact.email : str(sRow?.email);
 
       if (sRow) {
+        const resolvedName = str(sRow.company_name, localContact.companyName || 'IVOPACK CI');
         setSettingsRowId(str(sRow.id) || null);
         setSettings({
           id: str(sRow.id, 'default'),
           ownerId: activeUser.id,
-          companyName: str(sRow.company_name, 'IVOPACK CI'),
-          address: str(sRow.address, localContact.address ?? "Zone Industrielle de Yopougon, Abidjan, Côte d'Ivoire"),
-          phone: str(sRow.phone, localContact.phone ?? ''),
-          email: str(sRow.email, localContact.email ?? ''),
+          companyName: resolvedName,
+          address: resolvedAddress,
+          phone: resolvedPhone,
+          email: resolvedEmail,
           monthlyRevenueTarget: num(sRow.monthly_revenue_target, 15000000),
           fneEnvironment: inferredEnv,
           fnePointOfSale: str(fneCfg?.point_of_sale, 'Abidjan-Yopougon'),
-          fneEstablishment: str(fneCfg?.establishment, 'IVOPACK CI'),
+          fneEstablishment: str(fneCfg?.establishment, resolvedName),
           fneCommercialMessage: str(fneCfg?.commercial_message),
           fneFooter: str(fneCfg?.footer),
           demoSeeded: true,
         });
       } else {
+        const resolvedName = localContact.companyName || 'IVOPACK CI';
         setSettingsRowId(null);
         setSettings({
           id: 'default',
           ownerId: activeUser.id,
-          companyName: 'IVOPACK CI',
-          address: localContact.address ?? "Zone Industrielle de Yopougon, Abidjan, Côte d'Ivoire",
-          phone: localContact.phone ?? '',
-          email: localContact.email ?? '',
+          companyName: resolvedName,
+          address: resolvedAddress,
+          phone: resolvedPhone,
+          email: resolvedEmail,
           monthlyRevenueTarget: 15000000,
           fneEnvironment: inferredEnv,
           fnePointOfSale: str(fneCfg?.point_of_sale, 'Abidjan-Yopougon'),
-          fneEstablishment: str(fneCfg?.establishment, 'IVOPACK CI'),
+          fneEstablishment: str(fneCfg?.establishment, resolvedName),
           fneCommercialMessage: str(fneCfg?.commercial_message),
           fneFooter: str(fneCfg?.footer),
           demoSeeded: true,
@@ -734,26 +767,45 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         const id = str(r.id);
         const name = str(r.name, 'Caisse');
         regMap.set(id, name);
+        const rawStatus = str(r.status).trim().toLowerCase();
+        const isClosed = rawStatus === 'closed' || rawStatus === 'fermee' || rawStatus === 'fermée' || Boolean(r.closed_at);
         return {
           id,
           ownerId: str(r.user_id, activeUser.id),
           name,
           openingBalance: num(r.opening_balance),
-          status: str(r.status) === 'closed' ? 'closed' : 'open',
+          closingBalance: optNum(r.closing_balance),
+          status: isClosed ? 'closed' : 'open',
+          openedAt: r.opened_at,
+          closedAt: r.closed_at,
           createdAt: r.created_at,
         };
       });
       setCashRegisters(mappedRegs);
 
+      const expenseTypes = new Set([
+        'expense',
+        'transfer_out',
+        'out',
+        'sortie',
+        'debit',
+        'depense',
+        'dépense',
+        'decaissement',
+        'décaissement',
+        'withdrawal',
+        'retrait',
+      ]);
+
       const mappedCashTx: CashTransaction[] = rawCashTx.map((r) => {
         const rid = str(r.register_id);
-        const rawType = str(r.type);
+        const rawType = str(r.type).trim().toLowerCase();
         return {
           id: str(r.id),
           ownerId: str(r.user_id, activeUser.id),
           registerId: rid,
           registerName: regMap.get(rid) || 'Caisse',
-          type: rawType === 'expense' || rawType === 'transfer_out' ? 'expense' : 'income',
+          type: expenseTypes.has(rawType) ? 'expense' : 'income',
           category: str(r.category, 'Divers'),
           accountCode: str(r.account_code),
           amount: num(r.amount),
@@ -1574,20 +1626,30 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       if (!user) throw new Error('Authentification requise.');
       const now = new Date().toISOString();
 
-      // Persist contact fields not present in the company_settings table locally so PDFs and UI stay up to date
+      // Persist contact fields in memory, localStorage, and sessionStorage so background refreshes & login screen always reflect them
+      const contactUpdate = {
+        ...contactOverrideRef.current,
+        ...(payload.companyName !== undefined ? { companyName: payload.companyName } : {}),
+        ...(payload.address !== undefined ? { address: payload.address } : {}),
+        ...(payload.phone !== undefined ? { phone: payload.phone } : {}),
+        ...(payload.email !== undefined ? { email: payload.email } : {}),
+        ...(payload.fneEnvironment !== undefined ? { fneEnvironment: payload.fneEnvironment } : {}),
+      };
+      contactOverrideRef.current = contactUpdate;
       try {
-        const prevRaw = window.localStorage.getItem('ivopack_company_contact_v1');
+        const prevRaw =
+          window.localStorage.getItem('ivopack_company_contact_v1') ||
+          window.sessionStorage.getItem('ivopack_company_contact_v1');
         const prev = prevRaw ? JSON.parse(prevRaw) : {};
-        const nextContact = {
-          ...prev,
-          ...(payload.address !== undefined ? { address: payload.address } : {}),
-          ...(payload.phone !== undefined ? { phone: payload.phone } : {}),
-          ...(payload.email !== undefined ? { email: payload.email } : {}),
-          ...(payload.fneEnvironment !== undefined ? { fneEnvironment: payload.fneEnvironment } : {}),
-        };
-        window.localStorage.setItem('ivopack_company_contact_v1', JSON.stringify(nextContact));
+        const serialized = JSON.stringify({ ...prev, ...contactUpdate });
+        window.localStorage.setItem('ivopack_company_contact_v1', serialized);
+        window.sessionStorage.setItem('ivopack_company_contact_v1', serialized);
       } catch {
-        // Ignore storage errors
+        try {
+          window.sessionStorage.setItem('ivopack_company_contact_v1', JSON.stringify(contactUpdate));
+        } catch {
+          // Ignore storage errors
+        }
       }
 
       // 1. Update or insert company_settings using only verified database columns

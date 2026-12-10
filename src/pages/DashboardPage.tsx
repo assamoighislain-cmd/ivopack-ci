@@ -4,6 +4,7 @@ import { ArrowUpRight, Calendar } from 'lucide-react';
 import { useErp } from '../context/ErpContext';
 import { PageId } from '../types';
 import {
+  computeTreasurySummary,
   formatDateFr,
   formatFcfa,
   formatMonthLabelFr,
@@ -56,10 +57,11 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: PageId) => void 
   const openMaintenance = equipment.filter((e) => e.status !== 'operational');
   const pendingIntentions = spendingIntentions.filter((s) => s.status === 'pending');
 
-  const openingCash = cashRegisters.reduce((s, r) => s + (r.openingBalance || 0), 0);
-  const cashIn = cashTransactions.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
-  const cashOut = cashTransactions.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
-  const cashBalance = openingCash + cashIn - cashOut;
+  const treasury = useMemo(
+    () => computeTreasurySummary(cashRegisters, cashTransactions),
+    [cashRegisters, cashTransactions]
+  );
+  const cashBalance = treasury.balance;
 
   const totalProduced = productionOrders.reduce((s, p) => s + (p.quantityProduced || 0), 0);
   const totalPlanned = productionOrders.reduce((s, p) => s + (p.quantityPlanned || 0), 0);
@@ -125,7 +127,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: PageId) => void 
     <div>
       <PageHeader
         title="Tableau de bord"
-        subtitle={`${settings?.companyName || 'IVOPACK CI'} · ${settings?.address || 'Zone Industrielle de Yopougon, Abidjan'}`}
+        subtitle={`${settings?.companyName || 'IVOPACK CI'}${settings?.address ? ` · ${settings.address}` : ''}`}
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             <label className="inline-flex items-center gap-2 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors">
@@ -183,7 +185,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: PageId) => void 
             value: role === 'admin' ? formatFcfa(cashBalance) : `${formatNumber(totalProduced)} u.`,
             note:
               role === 'admin'
-                ? `${pendingIntentions.length} intention(s) de dépense en attente`
+                ? `${treasury.openCount > 0 ? `${treasury.openCount} caisse(s) ouverte(s)` : treasury.closedCount > 0 ? 'Dernière clôture' : 'Aucune caisse'} · ${pendingIntentions.length} intention(s) en attente`
                 : `Sur ${formatNumber(totalPlanned)} unités planifiées`,
             tone: role === 'admin' && cashBalance < 0 ? 'danger' : 'positive',
           },

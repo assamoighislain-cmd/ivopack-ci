@@ -284,7 +284,10 @@ export interface FneInvoice extends BaseEntity {
 export interface CashRegister extends BaseEntity {
   name: string;
   openingBalance: number;
+  closingBalance?: number;
   status: 'open' | 'closed';
+  openedAt?: unknown;
+  closedAt?: unknown;
 }
 
 export type PaymentMethod = 'cash' | 'bank_transfer' | 'mobile_money' | 'check';

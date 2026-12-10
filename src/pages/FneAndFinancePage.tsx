@@ -4,6 +4,7 @@ import { useErp } from '../context/ErpContext';
 import { FneInvoice, PaymentMethod, SpendingIntention } from '../types';
 import {
   clampStr,
+  computeTreasurySummary,
   downloadCsv,
   formatDateFr,
   formatFcfa,
@@ -326,10 +327,12 @@ export function CashPage() {
     reference: '',
   });
 
-  const openingTotal = cashRegisters.reduce((s, r) => s + r.openingBalance, 0);
-  const totalIn = cashTransactions.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
-  const totalOut = cashTransactions.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
-  const balance = openingTotal + totalIn - totalOut;
+  const treasury = computeTreasurySummary(cashRegisters, cashTransactions);
+  const openingTotal = treasury.openingBalance;
+  const totalIn = treasury.totalIn;
+  const totalOut = treasury.totalOut;
+  const balance = treasury.balance;
+  const defaultRegister = cashRegisters.find((r) => r.status === 'open') || cashRegisters[0];
 
   const filtered = cashTransactions.filter((t) => typeFilter === 'all' || t.type === typeFilter);
 
@@ -353,7 +356,7 @@ export function CashPage() {
 
   const handleCreateTx = async (e: React.FormEvent) => {
     e.preventDefault();
-    const reg = cashRegisters.find((r) => r.id === txForm.registerId) || cashRegisters[0];
+    const reg = cashRegisters.find((r) => r.id === txForm.registerId) || defaultRegister;
     if (!reg) {
       notify('Ouvrez d’abord une caisse.', 'info');
       return;
@@ -417,7 +420,7 @@ export function CashPage() {
               type="button"
               onClick={() => {
                 setTxForm({
-                  registerId: cashRegisters[0]?.id || '',
+                  registerId: defaultRegister?.id || '',
                   type: 'income',
                   category: 'Vente clients',
                   accountCode: '701',
@@ -639,7 +642,7 @@ export function SpendingIntentionsPage() {
       });
 
       if (decision === 'approved' && cashRegisters.length > 0) {
-        const mainReg = cashRegisters[0];
+        const mainReg = cashRegisters.find((r) => r.status === 'open') || cashRegisters[0];
         await createEntity('cash_transactions', {
           registerId: mainReg.id,
           registerName: mainReg.name,

@@ -1,4 +1,13 @@
-import { Order, PaymentMethod, Product, ProductCategory, OrderStatus, ProductionStatus } from '../types';
+import {
+  CashRegister,
+  CashTransaction,
+  Order,
+  OrderStatus,
+  PaymentMethod,
+  Product,
+  ProductCategory,
+  ProductionStatus,
+} from '../types';
 
 export interface ProductSalesRow {
   id: string;
@@ -45,6 +54,88 @@ export function aggregateProductsByRevenue(
   return Array.from(byId.values()).sort(
     (a, b) => b.ca - a.ca || b.qty - a.qty || a.name.localeCompare(b.name, 'fr')
   );
+}
+
+export interface TreasurySummary {
+  balance: number;
+  openingBalance: number;
+  totalIn: number;
+  totalOut: number;
+  openCount: number;
+  closedCount: number;
+}
+
+export function computeTreasurySummary(
+  cashRegisters: CashRegister[],
+  cashTransactions: CashTransaction[]
+): TreasurySummary {
+  const openRegisters = cashRegisters.filter((r) => r.status === 'open');
+  const closedRegisters = cashRegisters.filter((r) => r.status === 'closed');
+  const allRegIds = new Set(cashRegisters.map((r) => r.id));
+
+  const sumTx = (txs: CashTransaction[]) => {
+    let totalIn = 0;
+    let totalOut = 0;
+    for (const t of txs) {
+      if (t.type === 'income') totalIn += t.amount || 0;
+      else totalOut += t.amount || 0;
+    }
+    return { totalIn, totalOut };
+  };
+
+  // Transactions not attached to any known cash register (general treasury entries)
+  const orphanTx = cashTransactions.filter((t) => !t.registerId || !allRegIds.has(t.registerId));
+
+  if (openRegisters.length > 0) {
+    const openIds = new Set(openRegisters.map((r) => r.id));
+    const activeTx = [
+      ...cashTransactions.filter((t) => openIds.has(t.registerId)),
+      ...orphanTx,
+    ];
+    const openingBalance = openRegisters.reduce((s, r) => s + (r.openingBalance || 0), 0);
+    const { totalIn, totalOut } = sumTx(activeTx);
+    return {
+      balance: openingBalance + totalIn - totalOut,
+      openingBalance,
+      totalIn,
+      totalOut,
+      openCount: openRegisters.length,
+      closedCount: closedRegisters.length,
+    };
+  }
+
+  if (closedRegisters.length > 0) {
+    // All registers are closed: reflect the most recently closed register's closing balance
+    const sorted = [...closedRegisters].sort((a, b) => {
+      const da = parseEntityDate(a.closedAt || a.openedAt || a.createdAt)?.getTime() || 0;
+      const db = parseEntityDate(b.closedAt || b.openedAt || b.createdAt)?.getTime() || 0;
+      return db - da;
+    });
+    const latest = sorted[0];
+    const latestTx = cashTransactions.filter((t) => t.registerId === latest.id);
+    const { totalIn, totalOut } = sumTx(latestTx);
+    const computedLatest = (latest.openingBalance || 0) + totalIn - totalOut;
+    const balance = latest.closingBalance !== undefined ? latest.closingBalance : computedLatest;
+    return {
+      balance,
+      openingBalance: latest.openingBalance || 0,
+      totalIn,
+      totalOut,
+      openCount: 0,
+      closedCount: closedRegisters.length,
+    };
+  }
+
+  // No registers exist yet: fall back to net transactions
+  const { totalIn, totalOut } = sumTx(cashTransactions);
+  return {
+    balance: totalIn - totalOut,
+    openingBalance: 0,
+    totalIn,
+    totalOut,
+    openCount: 0,
+    closedCount: 0,
+  };
 }
 
 export function formatFcfa(amount: number | undefined | null): string {

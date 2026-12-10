@@ -1,12 +1,35 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight, Lock, Mail, ShieldCheck, User } from 'lucide-react';
 import { useErp } from '../context/ErpContext';
 import { IvopackLogo } from './IvopackLogo';
 import { PWAInstallButton } from './PWAInstallButton';
 import { BTN_PRIMARY, INPUT_CLS } from './UiPrimitives';
 
+interface StoredBrand {
+  companyName?: string;
+  address?: string;
+}
+
+function readStoredBrand(): StoredBrand {
+  for (const store of [
+    () => window.localStorage.getItem('ivopack_company_contact_v1'),
+    () => window.sessionStorage.getItem('ivopack_company_contact_v1'),
+  ]) {
+    try {
+      const raw = store();
+      if (raw) {
+        const parsed = JSON.parse(raw) as StoredBrand;
+        if (parsed && (parsed.companyName || parsed.address)) return parsed;
+      }
+    } catch {
+      // Ignore storage access errors in restricted contexts
+    }
+  }
+  return {};
+}
+
 export function LoginScreen() {
-  const { signInWithPassword, signUpWithPassword } = useErp();
+  const { settings, signInWithPassword, signUpWithPassword } = useErp();
   const [isSignUp, setIsSignUp] = useState(false);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -14,6 +37,17 @@ export function LoginScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [savedBrand, setSavedBrand] = useState<StoredBrand>(() => readStoredBrand());
+
+  useEffect(() => {
+    const syncBrand = () => setSavedBrand(readStoredBrand());
+    window.addEventListener('storage', syncBrand);
+    return () => window.removeEventListener('storage', syncBrand);
+  }, []);
+
+  const brandName = settings?.companyName || savedBrand.companyName || 'IVOPACK CRM';
+  const brandAddress =
+    settings?.address || savedBrand.address || "Abidjan, Côte d'Ivoire · Emballages & Bouteilles PET";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,8 +75,8 @@ export function LoginScreen() {
         <div className="flex items-center gap-3.5">
           <IvopackLogo size={42} />
           <div>
-            <p className="font-display text-xl font-bold tracking-[-0.02em] text-white">IVOPACK CRM</p>
-            <p className="text-xs text-slate-400 mt-0.5">Zone Industrielle de Yopougon · Abidjan, Côte d'Ivoire</p>
+            <p className="font-display text-xl font-bold tracking-[-0.02em] text-white">{brandName}</p>
+            <p className="text-xs text-slate-400 mt-0.5">{brandAddress}</p>
           </div>
         </div>
 
@@ -71,7 +105,9 @@ export function LoginScreen() {
           </div>
         </div>
 
-        <p className="text-xs text-slate-500">IVOPACK CI — Emballages & Bouteilles PET</p>
+        <p className="text-xs text-slate-500">
+          {brandName} — Emballages & Bouteilles PET
+        </p>
       </div>
 
       <div className="lg:col-span-5 flex items-center justify-center p-6 sm:p-10 lg:p-14 bg-[#F4F7FB]">

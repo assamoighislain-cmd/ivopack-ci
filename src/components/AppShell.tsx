@@ -206,7 +206,9 @@ export function AppShell({ currentPage, onNavigate, children }: AppShellProps) {
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-slate-400 font-medium hidden sm:inline whitespace-nowrap">IVOPACK CI</span>
+              <span className="text-slate-400 font-medium hidden sm:inline whitespace-nowrap">
+                {settings?.companyName || 'IVOPACK CI'}
+              </span>
               <span className="text-slate-300 hidden sm:inline">/</span>
               <h1 className="font-display text-[15.5px] font-semibold text-slate-900 truncate">
                 {currentItem?.label || 'Tableau de bord'}
